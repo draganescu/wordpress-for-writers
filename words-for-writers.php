@@ -3,7 +3,7 @@
  * Plugin Name: Words for Writers
  * Plugin URI: https://github.com/draganescu/wordpress-for-writers
  * Description: Replaces wp-admin with a three-pane writing interface in the spirit of classic, familiar and beloved writing apps: tags sidebar, note list, editor.
- * Version: 0.8.2
+ * Version: 0.9.0
  * Requires at least: 7.1
  * Requires PHP: 7.4
  * Author: Andrei Draganescu
@@ -32,7 +32,7 @@ if ( version_compare( $GLOBALS['wp_version'], '7.1', '<' ) ) {
     return;
 }
 
-define( 'WFW_VERSION', '0.8.2' );
+define( 'WFW_VERSION', '0.9.0' );
 define( 'WFW_URL', plugin_dir_url( __FILE__ ) );
 define( 'WFW_PAGE', 'wfw' );
 
@@ -42,6 +42,12 @@ require_once __DIR__ . '/includes/thumbnails.php';
 require_once __DIR__ . '/includes/site-scheme.php';
 require_once __DIR__ . '/includes/pwa.php';
 require_once __DIR__ . '/includes/editor.php';
+// The agent surface (spec/agent): the store, the abilities, and `wp writer` under WP-CLI.
+require_once __DIR__ . '/includes/suggestions.php';
+require_once __DIR__ . '/includes/abilities.php';
+if ( defined( 'WP_CLI' ) && WP_CLI ) {
+    require_once __DIR__ . '/includes/abilities-cli.php';
+}
 
 /**
  * The plugin's text domain, read from its own Text Domain header, so the
@@ -296,9 +302,13 @@ add_action( 'admin_enqueue_scripts', function ( $hook ) {
                 ? (int) wp_get_update_data()['counts']['total']
                 : 0,
             'appearance'        => wfw_appearance_client_data(),
+            // Blocks that plugins add to the editor, and the ones this writer turned off.
+            'pluginBlocks'      => wfw_plugin_blocks_client_data(),
             // Categories and tags pinned to the main menu, and the user meta key that stores them.
             'pinnedTerms'       => wfw_pinned_terms_client_data(),
             'pinnedTermsKey'    => wfw_pinned_terms_key(),
+            // The agent surface: whether an agent has used the site, and the user's style sheet (see wfw_agent_app_data()).
+            'agent'             => wfw_agent_app_data(),
             /**
              * Extra links for the sidebar's user menu, so companion plugins can
              * surface their screens. Each item: array( 'label' => '', 'url' => '', 'icon' => '' ).

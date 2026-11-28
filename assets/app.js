@@ -146,6 +146,9 @@
     // Phones show one pane at a time; a peek sheet only docks under the editor there.
     const phoneLayout = window.matchMedia( '(max-width: 700px)' );
 
+    // What the app shows of an agent (spec/agent): only on a site one has used.
+    const agentShown = () => !! settings.agent.seen;
+
     /*
      * The open editors, listed under Editing now: the one in view, and those
      * opened with "Open in new tab", which keep running out of sight so each
@@ -355,6 +358,10 @@
         }
         // Each note's permalink, for View post and Copy link in its context menu.
         params._fields += ',link';
+        // And how many suggestions wait on it.
+        if ( agentShown() ) {
+            params._fields += ',wfw_suggestions';
+        }
         if ( ! append && ! keep ) {
             renderListItems();
         }
@@ -566,6 +573,7 @@
                     ${ menuItem( settings.adminUrl + 'index.php?wfw_classic=1', 'dashboard', __( 'Go to admin', 'words-for-writers' ) ) }
                     ${ menuItem( settings.adminUrl + 'profile.php', 'profile', __( 'Edit profile', 'words-for-writers' ) ) }
                     ${ ( settings.links || [] ).map( ( l ) => menuItem( l.url, Object.prototype.hasOwnProperty.call( ICONS, l.icon ) ? l.icon : 'dashboard', l.label ) ).join( '' ) }
+                    ${ agentShown() ? `<button class="wfw-menu__item" role="menuitem" tabindex="-1" data-action="style-sheet">${ icon( 'notes' ) }<span>${ esc( __( 'Style sheet', 'words-for-writers' ) ) }</span></button>` : '' }
                     <div class="wfw-menu__separator" role="separator"></div>
                     ${ menuItem( settings.logoutUrl, 'logout', sprintf( __( 'Log out %s', 'words-for-writers' ), settings.userName ) ) }
                 </div>
@@ -824,6 +832,16 @@
         }
     }
 
+    // A dot and the count, on the row of a note that has open suggestions, where the app shows anything of an agent.
+    function suggestionsHtml( count ) {
+        if ( ! count || ! agentShown() ) {
+            return '';
+        }
+        /* translators: %d: how many suggestions wait on a note. */
+        const text = sprintf( _n( '%d suggestion', '%d suggestions', count, 'words-for-writers' ), count );
+        return `<span class="wfw-note__suggestions" role="img" title="${ esc( text ) }" aria-label="${ esc( text ) }">${ esc( count ) }</span>`;
+    }
+
     function noteHtml( note ) {
         const title = note.title.raw || htmlToText( note.title.rendered );
         // A note without a title (a status, say) goes by its post format, or Untitled, and
@@ -852,7 +870,7 @@
                 <div class="wfw-note__title${ title ? '' : ' is-empty' }">${ esc( title || untitledLabel( note.format ) ) }</div>
                 ${ excerpt ? `<div class="wfw-note__excerpt${ title ? '' : ' is-lead' }"${ leadLines }>${ esc( excerpt ) }</div>` : '' }
                 ${ FEATURED && thumb?.source === 'featured' ? `<button class="wfw-note__thumb-btn" data-action="featured" data-id="${ note.id }" title="${ esc( __( 'Change featured image', 'words-for-writers' ) ) }">${ thumbImg }</button>` : thumbImg }
-                <div class="wfw-note__meta"><span>${ esc( formatDate( date ) ) }</span>${ statusIcon }</div>
+                <div class="wfw-note__meta"><span>${ esc( formatDate( date ) ) }</span>${ suggestionsHtml( note.wfw_suggestions ) }${ statusIcon }</div>
                 <div class="wfw-note__actions">${ actions }</div>
             </div>`;
     }
@@ -1365,6 +1383,7 @@
             case 'ready': {
                 tab.ready = true;
                 postAppearance( tab );
+                postBlocks( tab ); // In case the writer changed them while this editor loaded.
                 postVisibility( tab ); // An editor that loaded behind a panel starts out hidden.
                 ( tab.outbox || [] ).forEach( ( message ) => postToEditor( tab, message ) );
                 tab.outbox = null;
@@ -1439,6 +1458,31 @@
                 // Cmd/Ctrl+K in the editor in view; focus goes back to it when the palette closes.
                 if ( tab === current ) {
                     openPalette( tab.frame );
+                }
+                break;
+            }
+            case 'suggestions': {
+                // The open note's count comes from its editor, which knows of a change first.
+                if ( data.count && ! settings.agent.seen ) {
+                    // An agent has used the site since the app loaded: the list and the account menu catch up.
+                    settings.agent.seen = Math.round( Date.now() / 1000 );
+                    renderSidebar();
+                }
+                const listed = state.notes.find( ( n ) => n.id === tab.id );
+                if ( listed ) {
+                    listed.wfw_suggestions = data.count;
+                    const meta = root.querySelector( `.wfw-note[data-id="${ tab.id }"] .wfw-note__meta` );
+                    if ( meta ) {
+                        meta.querySelector( '.wfw-note__suggestions' )?.remove();
+                        meta.firstElementChild.insertAdjacentHTML( 'afterend', suggestionsHtml( data.count ) );
+                    }
+                }
+                break;
+            }
+            case 'peek-pass': {
+                // The note as it would read with a pass accepted, worked out by its editor: a sheet beside it, to read.
+                if ( tab === current && ! state.panel ) {
+                    PEEK.openPass( tab.id, data );
                 }
                 break;
             }
@@ -2155,6 +2199,47 @@
         tab.frame?.contentWindow?.postMessage( { source: 'wfw', type: 'appearance', appearance }, window.location.origin );
     }
 
+    // Blocks plugins add to the editor, and the ones this writer turned off.
+    const pluginBlocks = settings.pluginBlocks?.blocks || [];
+    let hiddenBlocks = ( settings.pluginBlocks?.hidden || [] ).filter( ( name ) => pluginBlocks.some( ( b ) => b.name === name ) );
+
+    // Open editors take the change without a reload.
+    function postBlocks( tab ) {
+        tab.frame?.contentWindow?.postMessage( { source: 'wfw', type: 'blocks', hidden: hiddenBlocks }, window.location.origin );
+    }
+
+    const saveBlocks = debounce( () => {
+        apiFetch( { path: '/wp/v2/users/me', method: 'POST', data: { meta: { wfw_hidden_blocks: hiddenBlocks } } } ).catch( () => {} );
+    }, 400 );
+
+    function toggleBlock( name ) {
+        hiddenBlocks = hiddenBlocks.includes( name ) ? hiddenBlocks.filter( ( n ) => n !== name ) : [ ...hiddenBlocks, name ];
+        tabs.forEach( postBlocks );
+        saveBlocks();
+        openAppearance();
+        root.querySelector( `.wfw-block-toggle[data-name="${ CSS.escape( name ) }"]` )?.focus();
+    }
+
+    function renderBlocksSection() {
+        if ( ! pluginBlocks.length ) {
+            return '';
+        }
+        const rows = pluginBlocks.map( ( b ) => {
+            const on = ! hiddenBlocks.includes( b.name );
+            return `
+                <button class="wfw-block-toggle" role="switch" aria-checked="${ on ? 'true' : 'false' }" data-action="toggle-block" data-name="${ esc( b.name ) }">
+                    <span class="wfw-block-toggle__text">
+                        <span class="wfw-block-toggle__title">${ esc( b.title ) }</span>
+                        ${ b.description ? `<span class="wfw-block-toggle__desc">${ esc( b.description ) }</span>` : '' }
+                    </span>
+                    <span class="wfw-switch" aria-hidden="true"></span>
+                </button>`;
+        } ).join( '' );
+        return `
+            <div class="wfw-sheet__label" id="wfw-plugin-blocks-label">${ esc( __( 'Blocks from plugins', 'words-for-writers' ) ) }</div>
+            <div class="wfw-block-toggles" role="group" aria-labelledby="wfw-plugin-blocks-label">${ rows }</div>`;
+    }
+
     const saveAppearance = debounce( () => {
         apiFetch( { path: '/wp/v2/users/me', method: 'POST', data: { meta: { wfw_appearance: appearance } } } ).catch( () => {} );
     }, 400 );
@@ -2179,20 +2264,16 @@
             </div>`;
 
         return `
-            <div class="wfw-sheet__card" role="dialog" aria-modal="true" aria-label="${ esc( __( 'Appearance', 'words-for-writers' ) ) }">
-                <div class="wfw-sheet__head">
-                    <span>${ esc( __( 'Appearance', 'words-for-writers' ) ) }</span>
-                    <button class="wfw-icon-btn" data-action="close-sheet" title="${ esc( __( 'Close', 'words-for-writers' ) ) }">${ icon( 'close' ) }</button>
-                </div>
-                <div class="wfw-sheet__label">${ esc( __( 'Theme', 'words-for-writers' ) ) }</div>
-                <div class="wfw-themes">${ themes }</div>
-                ${ segmented( 'font', __( 'Font', 'words-for-writers' ) ) }
-                ${ segmented( 'size', __( 'Text size', 'words-for-writers' ) ) }
-                ${ segmented( 'width', __( 'Line width', 'words-for-writers' ) ) }
-            </div>`;
+            <div class="wfw-sheet__label">${ esc( __( 'Theme', 'words-for-writers' ) ) }</div>
+            <div class="wfw-themes">${ themes }</div>
+            ${ segmented( 'font', __( 'Font', 'words-for-writers' ) ) }
+            ${ segmented( 'size', __( 'Text size', 'words-for-writers' ) ) }
+            ${ segmented( 'width', __( 'Line width', 'words-for-writers' ) ) }
+            ${ renderBlocksSection() }`;
     }
 
-    function openAppearance() {
+    // One sheet at a time, over the app: Appearance, or the style sheet. A card with its title and Close, then `body`.
+    function openSheet( title, body ) {
         let sheet = root.querySelector( '.wfw-sheet' );
         if ( ! sheet ) {
             sheet = document.createElement( 'div' );
@@ -2200,10 +2281,22 @@
             sheet.dataset.action = 'close-sheet';
             root.appendChild( sheet );
         }
-        sheet.innerHTML = renderAppearanceSheet();
+        sheet.innerHTML = `
+            <div class="wfw-sheet__card" role="dialog" aria-modal="true" aria-label="${ esc( title ) }">
+                <div class="wfw-sheet__head">
+                    <span>${ esc( title ) }</span>
+                    <button class="wfw-icon-btn" data-action="close-sheet" title="${ esc( __( 'Close', 'words-for-writers' ) ) }">${ icon( 'close' ) }</button>
+                </div>
+                ${ body }
+            </div>`;
+        return sheet;
     }
 
-    function closeAppearance() {
+    function openAppearance() {
+        openSheet( __( 'Appearance', 'words-for-writers' ), renderAppearanceSheet() );
+    }
+
+    function closeSheet() {
         root.querySelector( '.wfw-sheet' )?.remove();
     }
 
@@ -2212,6 +2305,37 @@
         applyAppearance();
         saveAppearance();
         openAppearance();
+    }
+
+    // ---- Style sheet -------------------------------------------------------
+
+    /*
+     * The writer's style sheet: how they want their notes worked on, in their
+     * own words. An agent is given it with the guide (spec/agent/abilities.md),
+     * so it is only offered where the app shows anything of an agent. Kept
+     * per user, and saved as the appearance is.
+     */
+    const saveStyleSheet = debounce( () => {
+        apiFetch( { path: '/wp/v2/users/me', method: 'POST', data: { meta: { wfw_style_sheet: settings.agent.styleSheet } } } ).catch( () => {
+            // The text stays in the field, so the writer can change it again to try again.
+            showToast( __( 'The style sheet couldn’t be saved', 'words-for-writers' ) );
+        } );
+    }, 400 );
+
+    function openStyleSheet() {
+        const title = __( 'Style sheet', 'words-for-writers' );
+        const max = settings.agent.styleSheetMax;
+        /* translators: %s: the most characters a style sheet holds, as a number. */
+        const help = sprintf( __( 'How you want your notes worked on: your voice, your spelling, what to leave alone. An agent reads it before it suggests anything. Up to %s characters.', 'words-for-writers' ), max.toLocaleString() );
+        const field = openSheet( title, `
+            <textarea class="wfw-style-sheet" rows="10" maxlength="${ max }" aria-label="${ esc( title ) }" aria-describedby="wfw-style-sheet-help"></textarea>
+            <p class="wfw-sheet__help" id="wfw-style-sheet-help">${ esc( help ) }</p>` ).querySelector( 'textarea' );
+        field.value = settings.agent.styleSheet;
+        field.addEventListener( 'input', () => {
+            settings.agent.styleSheet = field.value;
+            saveStyleSheet();
+        } );
+        field.focus();
     }
 
     // ---- Account menu ------------------------------------------------------
@@ -2613,10 +2737,11 @@
         }
     } );
 
-    root.addEventListener( 'pointerup', cancelLongPress );
-    root.addEventListener( 'pointercancel', cancelLongPress );
+    // On the document, like the two-finger tap's below: a finger lifted from an item re-rendered under it isn't heard in the app.
+    document.addEventListener( 'pointerup', cancelLongPress );
+    document.addEventListener( 'pointercancel', cancelLongPress );
 
-    root.addEventListener( 'touchend', ( event ) => {
+    document.addEventListener( 'touchend', ( event ) => {
         if ( pressOpened ) {
             pressOpened = false;
             event.preventDefault();
@@ -2639,6 +2764,10 @@
         if ( event.pointerType !== 'touch' ) {
             return;
         }
+        // The first finger down is the only one: any other still counted is one whose lifting never got here.
+        if ( event.isPrimary ) {
+            touches.clear();
+        }
         touches.set( event.pointerId, { x: event.clientX, y: event.clientY } );
         const el = event.target.closest( `${ NOTE_ITEM }, ${ TERM_ITEM }` );
         if ( touches.size === 1 ) {
@@ -2660,7 +2789,8 @@
         }
     } );
 
-    root.addEventListener( 'pointerup', ( event ) => {
+    // On the document: a finger lifted from an item the list has since re-rendered is heard there, and nowhere in the app.
+    document.addEventListener( 'pointerup', ( event ) => {
         if ( ! touches.delete( event.pointerId ) || touches.size ) {
             return;
         }
@@ -2672,17 +2802,42 @@
         }
     } );
 
-    root.addEventListener( 'pointercancel', ( event ) => {
-        touches.delete( event.pointerId );
-        twoFinger = null;
+    document.addEventListener( 'pointercancel', ( event ) => {
+        if ( touches.delete( event.pointerId ) ) {
+            twoFinger = null;
+        }
     } );
 
-    // Where a browser still makes a click of one of the fingers, it doesn't open the note or view.
+    /*
+     * Where a browser still makes a click of one of the fingers, it doesn't open
+     * the note or view. iOS makes its own of the two together: a click with the
+     * Command key set and no such key pressed, its way of opening a link in a new
+     * tab. That click on a note or view is the two-finger tap however the fingers
+     * were followed above: it never opens the note in a tab, and opens the menu if
+     * nothing has. Anywhere else, such as a link in a note, it keeps its new tab.
+     */
+    let metaHeld = false;
+    [ 'keydown', 'keyup' ].forEach( ( type ) => document.addEventListener( type, ( event ) => {
+        metaHeld = event.metaKey;
+    }, true ) );
+    window.addEventListener( 'blur', () => {
+        metaHeld = false;
+    } );
+
     root.addEventListener( 'click', ( event ) => {
-        if ( suppressClick ) {
-            suppressClick = false;
-            event.preventDefault();
-            event.stopPropagation();
+        // Safari calls that click a mouse's, so it is told by what last touched the screen.
+        const item = event.target.closest( `${ NOTE_ITEM }, ${ TERM_ITEM }` );
+        const twoFingerClick = !! item && event.metaKey && ! metaHeld && lastPointerType === 'touch';
+        if ( ! suppressClick && ! twoFingerClick ) {
+            return;
+        }
+        suppressClick = false;
+        event.preventDefault();
+        event.stopPropagation();
+        const el = twoFingerClick && ! contextMenu && item;
+        if ( el ) {
+            cancelLongPress();
+            openContextMenu( el );
         }
     }, true );
 
@@ -3315,6 +3470,10 @@
             case 'menu-item':
                 closeUserMenu();
                 break;
+            case 'style-sheet':
+                closeUserMenu( false );
+                openStyleSheet();
+                break;
             case 'context-item':
                 if ( target.dataset.command ) {
                     runContextCommand( target.dataset.command );
@@ -3325,9 +3484,12 @@
             case 'set-appearance':
                 setAppearance( target.dataset.key, target.dataset.value );
                 break;
+            case 'toggle-block':
+                toggleBlock( target.dataset.name );
+                break;
             case 'close-sheet':
                 if ( event.target === target || target.classList.contains( 'wfw-icon-btn' ) ) {
-                    closeAppearance();
+                    closeSheet();
                 }
                 break;
         }
@@ -3397,7 +3559,7 @@
         } else if ( event.key === 'Escape' && newMenuOpen() ) {
             toggleNewMenu( false );
         } else if ( event.key === 'Escape' && root.querySelector( '.wfw-sheet' ) ) {
-            closeAppearance();
+            closeSheet();
         } else if ( event.key === 'Escape' && state.panel && ! event.defaultPrevented ) {
             openNote( state.panel.id );
         } else if ( event.key === 'Escape' && state.focus ) {

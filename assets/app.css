@@ -941,6 +941,24 @@ body.wfw-takeover #wpbody-content {
     color: var( --wfw-status-draft );
 }
 
+/* Suggestions waiting on the note: a dot and their count, in the theme's accent. */
+.wfw-note__suggestions {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: var( --wfw-accent );
+}
+
+.wfw-note__suggestions::before {
+    content: "";
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+}
+
 /* Centered on the title line, so in rows without an excerpt they stay clear of the status icon. */
 .wfw-note__actions {
     position: absolute;
@@ -1304,6 +1322,37 @@ body.wfw-takeover #wpbody-content {
     color: var( --wfw-muted );
 }
 
+/* The style sheet: a page of the writer's own words, in the editor's colours. */
+.wfw .wfw-style-sheet {
+    display: block;
+    width: 100%;
+    min-height: 0;
+    margin: 0;
+    padding: 10px 12px;
+    resize: vertical;
+    border: 1px solid var( --wfw-border );
+    border-radius: 8px;
+    box-shadow: none;
+    font: inherit;
+    font-size: 14px;
+    line-height: 1.5;
+    color: var( --wfw-text );
+    background: var( --wfw-editor-bg );
+}
+
+.wfw .wfw-style-sheet:focus {
+    border-color: var( --wfw-accent );
+    box-shadow: 0 0 0 1px var( --wfw-accent );
+    outline: none;
+}
+
+.wfw-sheet__help {
+    margin: 10px 0 0;
+    font-size: 12px;
+    line-height: 1.5;
+    color: var( --wfw-muted );
+}
+
 .wfw-themes {
     display: grid;
     grid-template-columns: repeat( 3, 1fr );
@@ -1372,6 +1421,87 @@ body.wfw-takeover #wpbody-content {
     gap: 2px;
     border-radius: 8px;
     background: var( --wfw-code-bg );
+}
+
+.wfw-block-toggles {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.wfw-block-toggle {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    padding: 8px 10px;
+    border-radius: 8px;
+    text-align: start;
+    color: var( --wfw-text ) !important;
+}
+
+.wfw-block-toggle:hover {
+    background: var( --wfw-code-bg );
+}
+
+.wfw-block-toggle__text {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.wfw-block-toggle__title {
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.wfw-block-toggle__desc {
+    font-size: 12px;
+    color: var( --wfw-muted );
+}
+
+.wfw-switch {
+    position: relative;
+    flex: none;
+    width: 32px;
+    height: 20px;
+    border-radius: 10px;
+    background: var( --wfw-border );
+    transition: background 0.15s ease;
+}
+
+.wfw-switch::after {
+    content: "";
+    position: absolute;
+    top: 2px;
+    inset-inline-start: 2px;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 1px 2px rgba( 0, 0, 0, 0.2 );
+    transition: transform 0.15s ease;
+}
+
+.wfw-block-toggle[aria-checked="true"] .wfw-switch {
+    background: var( --wfw-accent );
+}
+
+.wfw-block-toggle[aria-checked="true"] .wfw-switch::after {
+    transform: translateX( 12px );
+}
+
+.wfw-block-toggle[aria-checked="true"] .wfw-switch:dir( rtl )::after {
+    transform: translateX( -12px );
+}
+
+@media ( prefers-reduced-motion: reduce ) {
+    .wfw-switch,
+    .wfw-switch::after {
+        transition: none;
+    }
 }
 
 .wfw-segmented button {
