@@ -4,7 +4,7 @@ Tags: writing, editor, distraction-free, notes, admin
 Requires at least: 7.1
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 0.8.2
+Stable tag: 0.9.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -35,11 +35,13 @@ Once the plugin is active, writers are sent to the app instead of the dashboard,
 * **Quick notes:** start a status, image, gallery, video or audio post in its post format, with its block already in place.
 * **Command palette:** Cmd/Ctrl+K to switch tabs, open a note by title or run an action.
 * **Appearance:** ten colour themes, three fonts, three text sizes and three line widths, saved per user.
+* **Agents:** an AI agent connected to your site can read your notes and suggest changes to them; it never changes a note. Suggestions wait beside the note in the editor: accept one and it is an edit like any other, with Undo, or dismiss it. Select a passage and choose Ask to leave a question on it for an agent.
+* **Blocks from plugins:** blocks that other plugins add to notes are listed in Appearance, and each writer can turn any of them off.
 * **Phones and tablets:** one pane at a time on a phone, a drawer for the library on a tablet, and you can add the app to your home screen.
 
 = Privacy =
 
-The plugin makes no requests to outside services and collects no data. It sends nothing anywhere: the app only talks to your own site's REST API. Each user's appearance choices and pinned categories are saved as their user meta on your site, and a few interface preferences (open tabs, the list's view) are kept in their own browser's local storage.
+The plugin makes no requests to outside services and collects no data. It sends nothing anywhere: the app only talks to your own site's REST API. Each user's appearance choices, pinned categories, the plugin blocks they turned off and their style sheet for agents are saved as their user meta on your site, and an agent's suggestions are saved as notes on the post they are about, and a few interface preferences (open tabs, the list's view) are kept in their own browser's local storage.
 
 = Source code =
 
@@ -94,6 +96,14 @@ No. The plugin makes no external requests and collects no data.
 
 == Changelog ==
 
+= 0.9.0 =
+* Agents: an AI agent connected to your site can read your notes and suggest changes to them, and never changes a note itself. Suggestions wait beside the note in the editor, each marked on its passage with a card, to accept (with Undo) or dismiss.
+* Ask: select a passage and leave a question on it for an agent.
+* The note list counts the suggestions waiting on each note, and a pass can be read applied in a Peek before you accept it.
+* A style sheet under the user menu tells agents how you want your notes worked on.
+* Plugins can add their own blocks to notes, and each writer can turn any of them off under Blocks from plugins in Appearance.
+* The two-finger tap keeps working through a long session on iOS.
+
 = 0.8.2 =
 * First release in the WordPress.org plugin directory.
 * The app's own words (buttons, menus, messages) can now be translated.
@@ -105,5 +115,5 @@ No. The plugin makes no external requests and collects no data.
 
 == Upgrade Notice ==
 
-= 0.8.2 =
-First release in the WordPress.org plugin directory.
+= 0.9.0 =
+Agents can suggest changes to your notes for you to accept or dismiss, and plugins can add blocks to the editor.
