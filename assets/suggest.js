@@ -13,7 +13,7 @@
  */
 ( function () {
     const agent = window.wfwAgent;
-    const { createElement: el, Fragment, useState, useEffect, useMemo, useRef } = wp.element;
+    const { createElement: el, Fragment, useState, useEffect, useLayoutEffect, useMemo, useRef } = wp.element;
     const { select, dispatch, subscribe, useSelect } = wp.data;
     const { __, _n, sprintf } = wp.i18n;
     const { create, insert, toHTMLString, RichTextData } = wp.richText;
@@ -27,8 +27,28 @@
     const NOTE = 'core/note';
     const SNACKBAR = 'wfw-agent';
     const HIGHLIGHTS = [ 'wfw-passage', 'wfw-edit', 'wfw-active' ];
-    // A pane this wide has the rail beside the note; a narrower one, a phone's among them, has the sheet.
-    const WIDE = window.matchMedia( '(min-width: 900px)' );
+    // A pane this wide has the sheet beside the note, unless the writer left it under; a narrower one has it under.
+    const WIDE_PANE = 900;
+    // The edges the sheet docks on: the app's own buttons are over the pane's left corner.
+    const SHEET_DOCKS = [ 'right', 'bottom' ];
+    const WIDE = window.matchMedia( '(min-width: ' + WIDE_PANE + 'px)' );
+
+    // Where the writer left the sheet and how big, on this device: { dock, side, bottom }.
+    const SHEET_KEY = 'wfw-review-sheet';
+    function loadSheet() {
+        try {
+            const saved = JSON.parse( window.localStorage.getItem( SHEET_KEY ) ) || {};
+            const share = ( value ) => ( value > 0 && value <= 1 ? value : null );
+            return { dock: SHEET_DOCKS.includes( saved.dock ) ? saved.dock : null, side: share( saved.side ), bottom: share( saved.bottom ) };
+        } catch ( e ) {
+            return {};
+        }
+    }
+    function saveSheet( { dock, side, bottom } ) {
+        try {
+            window.localStorage.setItem( SHEET_KEY, JSON.stringify( { dock, side, bottom } ) );
+        } catch ( e ) {}
+    }
     const POLL = 5000;
     const FRESH = 600;
     const SUGGESTIONS = '/wfw/v1/notes/' + agent.postId + '/suggestions';
@@ -425,6 +445,9 @@
         return changed;
     }
 
+    // Put away / bring back: a chevron, turned toward the edge the sheet is docked on (dock.css).
+    const FOLD_ICON = el( 'svg', { viewBox: '0 0 24 24', xmlns: 'http://www.w3.org/2000/svg', width: 24, height: 24, 'aria-hidden': true, focusable: false },
+        el( 'path', { d: 'M10.6 6L9.4 7l4.6 5-4.6 5 1.2 1 5.4-6z' } ) );
     // Core's icon for a note (`comment` of @wordpress/icons), as its own "Add note" has.
     const NOTE_ICON = el( 'svg', { viewBox: '0 0 24 24', xmlns: 'http://www.w3.org/2000/svg', width: 24, height: 24, 'aria-hidden': true, focusable: false },
         el( 'path', { d: 'M18 4H6c-1.1 0-2 .9-2 2v12.9c0 .6.5 1.1 1.1 1.1.3 0 .5-.1.8-.3L8.5 17H18c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm.5 11c0 .3-.2.5-.5.5H7.9l-2.4 2.4V6c0-.3.2-.5.5-.5h12c.3 0 .5.2.5.5v9z' } ) );
@@ -547,6 +570,16 @@
         }
     }
 
+    // The note as a reference names it: "note 214 (“Its title”)".
+    function noteName() {
+        const title = select( editorStore ).getEditedPostAttribute( 'title' );
+        return title
+            /* translators: 1: a note's id, 2: its title. */
+            ? sprintf( __( 'note %1$d (“%2$s”)', 'words-for-writers' ), agent.postId, title )
+            /* translators: %d: a note's id. */
+            : sprintf( __( 'note %d', 'words-for-writers' ), agent.postId );
+    }
+
     /*
      * A reference to suggestions that the writer pastes to their agent, where
      * they say what they want of them (editor.md, Referring to a suggestion).
@@ -554,12 +587,7 @@
      * abilities take, and quotes each so that the writer sees what they pasted.
      */
     function referenceTo( label, suggestions ) {
-        const title = select( editorStore ).getEditedPostAttribute( 'title' );
-        const note = title
-            /* translators: 1: a note's id, 2: its title. */
-            ? sprintf( __( 'note %1$d (“%2$s”)', 'words-for-writers' ), agent.postId, title )
-            /* translators: %d: a note's id. */
-            : sprintf( __( 'note %d', 'words-for-writers' ), agent.postId );
+        const note = noteName();
         if ( suggestions.length === 1 ) {
             /* translators: 1: a suggestion's id, 2: the note, as "note 214 (“Its title”)", 3: the label of a pass, such as Proofread. */
             return sprintf( __( 'About suggestion %1$d on %2$s, from the pass “%3$s”:', 'words-for-writers' ), suggestions[ 0 ].id, note, label ) + '\n' + proposalText( suggestions[ 0 ] ) + '\n\n';
@@ -568,6 +596,29 @@
         return sprintf( __( 'About the pass “%1$s” on %2$s:', 'words-for-writers' ), label, note ) + '\n' + suggestions.map( ( suggestion ) =>
             /* translators: 1: a suggestion's id, 2: what it proposes. */
             sprintf( __( 'Suggestion %1$d: %2$s', 'words-for-writers' ), suggestion.id, proposalText( suggestion ) ) ).join( '\n' ) + '\n\n';
+    }
+
+    /*
+     * A reference to the writers' notes (the asks), to paste to an agent:
+     * one, to say something about it, or all of them, as a prompt to answer
+     * each (`all`: also when there is only the one). `mine` is whether the
+     * writer copying left them all. The ids are the ones the abilities take
+     * as `ask`.
+     */
+    function referenceToAsks( asks, all, mine ) {
+        const note = noteName();
+        if ( ! all ) {
+            /* translators: 1: an ask's id, 2: the note, as "note 214 (“Its title”)". */
+            return sprintf( __( 'About ask %1$d on %2$s:', 'words-for-writers' ), asks[ 0 ].id, note ) + '\n' + quoted( asks[ 0 ].content.raw ) + '\n\n';
+        }
+        const lead = mine
+            /* translators: %s: the note, as "note 214 (“Its title”)". */
+            ? __( 'Go through the asks I left on %s and answer each one, as a reply to it:', 'words-for-writers' )
+            /* translators: %s: the note, as "note 214 (“Its title”)". */
+            : __( 'Go through the asks left on %s and answer each one, as a reply to it:', 'words-for-writers' );
+        return sprintf( lead, note ) + '\n' + asks.map( ( ask ) =>
+            /* translators: 1: an ask's id, 2: the question. */
+            sprintf( __( 'Ask %1$d: %2$s', 'words-for-writers' ), ask.id, quoted( ask.content.raw ) ) ).join( '\n' ) + '\n\n';
     }
 
     /*
@@ -709,23 +760,30 @@
         ) );
     }, ( was, now ) => was.card.suggestion === now.card.suggestion && was.card.stale === now.card.stale && was.card.canAccept === now.card.canAccept && was.isActive === now.isActive && was.locked === now.locked && was.actions === now.actions );
 
-    // The cards of a pass under its header: the label, who (an agent, never which), when, and what to do with all of them.
+    /*
+     * The cards of a pass under its header: the label, how many they are, who
+     * (an agent, never which), when, and what to do with all of them. The
+     * header is a band of its own, apart from the cards, and its actions say
+     * "all": they are the pass's, not the card's under them.
+     */
     function Pass( { pass, locked, onAcceptAll, onPeek, onRefer, children } ) {
-        return el( 'section', { className: 'wfw-pass' },
+        return el( 'section', { className: 'wfw-pass', 'data-wfw-pass': pass.id },
             el( 'header', { className: 'wfw-pass__header' },
                 el( 'strong', null, pass.label ),
                 el( 'span', { className: 'wfw-pass__meta' },
-                    __( 'Agent', 'words-for-writers' ), ' · ', el( 'time', { dateTime: pass.date + 'Z' }, wp.date.humanTimeDiff( pass.date + 'Z' ) ) ),
+                    /* translators: %d: number of suggestions. */
+                    sprintf( _n( '%d suggestion', '%d suggestions', pass.cards.length, 'words-for-writers' ), pass.cards.length ),
+                    ' · ', __( 'Agent', 'words-for-writers' ), ' · ', el( 'time', { dateTime: pass.date + 'Z' }, wp.date.humanTimeDiff( pass.date + 'Z' ) ) ),
                 el( 'span', { className: 'wfw-pass__actions' },
                     el( Button, { variant: 'link', disabled: locked || ! pass.cards.some( ( card ) => card.canAccept ), onClick: onAcceptAll }, __( 'Accept all', 'words-for-writers' ) ),
-                    el( Button, { variant: 'link', onClick: onPeek }, __( 'Peek', 'words-for-writers' ) ),
-                    el( Button, { variant: 'link', className: 'wfw-pass__refer', label: __( 'Copy a reference to these suggestions for your agent', 'words-for-writers' ), showTooltip: true, onClick: onRefer }, __( 'Copy', 'words-for-writers' ) ) )
+                    el( Button, { variant: 'link', onClick: onPeek }, __( 'Peek all', 'words-for-writers' ) ),
+                    el( Button, { variant: 'link', className: 'wfw-pass__refer', label: __( 'Copy a reference to these suggestions for your agent', 'words-for-writers' ), showTooltip: true, onClick: onRefer }, __( 'Copy all', 'words-for-writers' ) ) )
             ),
             children );
     }
 
     // An ask: the question, what was answered, and Resolve. The suggestions that answer it are cards under it.
-    function AskCard( { ask, replies, mine, isActive, locked, onActivate, onFocus, onResolve, onMove, children } ) {
+    function AskCard( { ask, replies, mine, isActive, locked, onActivate, onFocus, onResolve, onRefer, onMove, children } ) {
         return el( 'div', {
             className: 'wfw-ask' + ( isActive ? ' is-active' : '' ),
             'data-wfw-ask': ask.id,
@@ -750,7 +808,11 @@
             el( 'p', { className: 'wfw-ask__text' }, reply.content.raw ) ) ),
         children,
         el( 'div', { className: 'wfw-card__actions' },
-            el( Button, { variant: 'tertiary', size: 'compact', disabled: locked, onClick: onResolve }, __( 'Resolve', 'words-for-writers' ) ) ) );
+            el( Button, { variant: 'tertiary', size: 'compact', disabled: locked, onClick: onResolve }, __( 'Resolve', 'words-for-writers' ) ),
+            el( Button, { className: 'wfw-card__refer', icon: 'admin-page', size: 'compact', label: __( 'Copy a reference for your agent', 'words-for-writers' ), onClick: ( event ) => {
+                event.stopPropagation();
+                onRefer();
+            } } ) ) );
     }
 
     /*
@@ -984,7 +1046,8 @@
                         order: [ index === -1 ? Infinity : index, -1 ],
                     };
                 } ),
-            ].sort( order );
+            // The writers' notes are one set, listed after the agent's passes.
+            ].sort( ( a, b ) => !! a.ask - !! b.ask || order( a, b ) );
             const cardKeys = ( pass ) => pass.cards.map( ( card ) => card.key );
             return {
                 sections: all,
@@ -1029,6 +1092,10 @@
         const view = useRef();
         view.current = { cards, active };
         const ranges = useRef( new Map() );
+        // Where new blocks would go: the marker of each insert, by its card's key.
+        const spots = useRef( new Map() );
+        // The markers in the canvas now, by their place, and the layer they are in.
+        const inserts = useRef( {} );
         const marks = useRef( null );
         const frame = useRef( 0 );
 
@@ -1048,7 +1115,12 @@
         function draw() {
             frame.current = 0;
             const { doc, win } = agent.canvas;
-            if ( ! doc || ! win.Highlight ) {
+            if ( ! doc ) {
+                return;
+            }
+            // The markers of new blocks are elements: they need no highlights.
+            drawInserts( doc, win );
+            if ( ! win.Highlight ) {
                 return;
             }
             const drawn = highlightsOf( win );
@@ -1068,6 +1140,74 @@
             doc.documentElement.dataset.wfwMarks = ranges.current.size;
         }
 
+        /*
+         * A new block has no passage to mark: a line with a plus is drawn
+         * where it would go, between the block it follows and the next, or
+         * above the first block. The markers are in a layer of their own
+         * beside the canvas's body, so they are never content and the
+         * editor's own tree is left alone. Inserts that go to one place
+         * share a marker.
+         */
+        function drawInserts( doc, win ) {
+            let layer = doc.getElementById( 'wfw-inserts' );
+            if ( ! layer ) {
+                layer = doc.createElement( 'div' );
+                layer.id = 'wfw-inserts';
+                doc.documentElement.appendChild( layer );
+            }
+            // A marker stays from one draw to the next, and is touched only where it changed: this runs on every keystroke.
+            const kept = inserts.current.layer === layer ? inserts.current.markers : new Map();
+            const put = ( object, name, value ) => {
+                if ( object[ name ] !== value ) {
+                    object[ name ] = value;
+                }
+            };
+            const made = new Map();
+            let activeMarker = null;
+            spots.current = new Map();
+            view.current.cards.forEach( ( { suggestion, key, at, stale } ) => {
+                if ( kindOf( suggestion ) !== 'insert' || stale || ( suggestion.anchor && ! at ) ) {
+                    return;
+                }
+                const before = at ? doc.getElementById( 'block-' + at.block.clientId ) : null;
+                const next = at ? before && before.nextElementSibling : doc.querySelector( '.is-root-container > [data-block]' );
+                const beside = before || next;
+                if ( ! beside ) {
+                    return;
+                }
+                // Above the first block is a place of its own, apart from after it.
+                const where = before || 'start';
+                let marker = made.get( where );
+                if ( ! marker ) {
+                    const box = beside.getBoundingClientRect();
+                    const gap = next && next.getBoundingClientRect();
+                    const line = before ? ( gap && gap.height ? ( box.bottom + gap.top ) / 2 : box.bottom + 12 ) : box.top - 12;
+                    marker = kept.get( where );
+                    if ( ! marker ) {
+                        marker = doc.createElement( 'div' );
+                        marker.className = 'wfw-insert';
+                        marker.title = __( 'A new block would go here', 'words-for-writers' );
+                    }
+                    put( marker.dataset, 'wfwInsert', String( key ) );
+                    put( marker.style, 'top', line + win.scrollY + 'px' );
+                    put( marker.style, 'left', box.left + win.scrollX + 'px' );
+                    put( marker.style, 'width', box.width + 'px' );
+                    made.set( where, marker );
+                }
+                if ( view.current.active === key ) {
+                    activeMarker = marker;
+                    put( marker.dataset, 'wfwInsert', String( key ) );
+                }
+                spots.current.set( key, marker );
+            } );
+            made.forEach( ( marker ) => marker.classList.toggle( 'is-active', marker === activeMarker ) );
+            if ( made.size !== kept.size || [ ...made.keys() ].some( ( where ) => ! kept.has( where ) ) ) {
+                layer.replaceChildren( ...made.values() );
+            }
+            inserts.current = { layer, markers: made };
+            put( doc.documentElement.dataset, 'wfwInserts', String( made.size ) );
+        }
+
         function schedule() {
             if ( ! frame.current ) {
                 frame.current = requestAnimationFrame( draw );
@@ -1083,10 +1223,12 @@
 
         useEffect( () => {
             let observer = null;
+            let sized = null;
             let listeners = null;
             const leave = () => {
                 if ( observer ) {
                     observer.disconnect();
+                    sized.disconnect();
                     listeners.abort();
                     observer = null;
                 }
@@ -1107,7 +1249,10 @@
                 doc.addEventListener( 'click', ( event ) => {
                     const hit = [ ...ranges.current ].find( ( [ , range ] ) => [ ...range.getClientRects() ].some( ( box ) => event.clientX >= box.left && event.clientX <= box.right && event.clientY >= box.top && event.clientY <= box.bottom ) );
                     const marker = ! hit && event.target.closest && event.target.closest( 'mark.wp-note' );
-                    if ( hit ) {
+                    const insert = event.target.closest && event.target.closest( '.wfw-insert' );
+                    if ( insert ) {
+                        activate( insert.dataset.wfwInsert );
+                    } else if ( hit ) {
                         activate( hit[ 0 ] );
                     } else if ( marker ) {
                         activate( askKey( marker.dataset.id ) );
@@ -1126,6 +1271,9 @@
                 }, { signal: listeners.signal } );
                 observer = new MutationObserver( schedule );
                 observer.observe( doc.body, { childList: true, subtree: true, characterData: true } );
+                // The markers of new blocks are placed by the blocks' boxes, which move when the canvas is resized.
+                sized = new doc.defaultView.ResizeObserver( schedule );
+                sized.observe( doc.body );
                 schedule();
             } );
             return () => {
@@ -1134,10 +1282,17 @@
                 cancelAnimationFrame( frame.current );
                 const { doc, win } = agent.canvas;
                 marks.current = null;
-                if ( doc && win.Highlight ) {
-                    HIGHLIGHTS.forEach( ( name ) => win.CSS.highlights.delete( name ) );
+                if ( doc ) {
+                    if ( win.Highlight ) {
+                        HIGHLIGHTS.forEach( ( name ) => win.CSS.highlights.delete( name ) );
+                    }
                     delete doc.documentElement.dataset.wfwMarks;
+                    delete doc.documentElement.dataset.wfwInserts;
                     doc.getElementById( 'wfw-suggest-css' ).remove();
+                    const layer = doc.getElementById( 'wfw-inserts' );
+                    if ( layer ) {
+                        layer.remove();
+                    }
                 }
             };
         }, [] );
@@ -1145,7 +1300,7 @@
         // A card was pressed: its passage comes into view, or for an ask's card (`askId`) the ask's marker.
         function reveal( key, askId ) {
             const { doc, win } = agent.canvas;
-            const shownAt = askId ? doc.querySelector( 'mark.wp-note[data-id="' + askId + '"]' ) : ranges.current.get( key );
+            const shownAt = askId ? doc.querySelector( 'mark.wp-note[data-id="' + askId + '"]' ) : ranges.current.get( key ) || spots.current.get( key );
             const box = shownAt && shownAt.getBoundingClientRect();
             if ( box && ( box.top < 0 || box.bottom > win.innerHeight ) ) {
                 win.scrollBy( 0, box.top - win.innerHeight / 3 );
@@ -1271,11 +1426,21 @@
          * reference to the suggestions goes to the clipboard, and the writer
          * pastes it where they talk to their agent and says what they want.
          */
+        function copyForAgent( text, message ) {
+            writeClipboard( text ).then( () => dispatch( noticesStore ).createSuccessNotice( message, { type: 'snackbar', id: SNACKBAR } ) ).catch( fail );
+        }
+
         function refer( label, list ) {
-            writeClipboard( referenceTo( label, list ) ).then( () => dispatch( noticesStore ).createSuccessNotice(
-                __( 'Copied. Paste it to your agent and say what to change.', 'words-for-writers' ),
-                { type: 'snackbar', id: SNACKBAR }
-            ) ).catch( fail );
+            copyForAgent( referenceTo( label, list ), __( 'Copied. Paste it to your agent and say what to change.', 'words-for-writers' ) );
+        }
+
+        // Whether the ask is the writer's own.
+        const isMine = ( ask ) => !! user && user.id === ask.author;
+
+        // The same for the writers' notes: one, or all of them as a prompt to answer each.
+        function referAsks( asks, all ) {
+            copyForAgent( referenceToAsks( asks, all, asks.every( isMine ) ),
+                all ? __( 'Copied. Paste it to your agent.', 'words-for-writers' ) : __( 'Copied. Paste it to your agent and say what you want.', 'words-for-writers' ) );
         }
 
         // ---- Asks ------------------------------------------------------------------
@@ -1356,47 +1521,211 @@
         const renderPass = ( pass ) => el( Pass, { key: pass.id, pass, locked, onAcceptAll: () => acceptAll( pass ), onPeek: () => peek( pass ), onRefer: () => refer( pass.label, pass.cards.map( ( card ) => card.suggestion ) ) },
             pass.cards.map( ( card ) => el( Card, { key: card.key, card, locked, isActive: active === card.key, actions } ) ) );
         const at = keys.indexOf( active );
+        /*
+         * The sets the sheet has a tab for when they are more than one: each
+         * pass of the agent's, and the writers' notes (the asks, with what
+         * answers them) as one set of their own, last.
+         */
+        const passList = sections.filter( ( section ) => section.pass ).map( ( section ) => section.pass );
+        const noted = sections.filter( ( section ) => section.ask );
+        const activePass = passList.find( ( pass ) => pass.cards.some( ( card ) => card.key === active ) );
+        const inNotes = noted.some( ( section ) => section.key === active || section.passes.some( ( pass ) => pass.cards.some( ( card ) => card.key === active ) ) );
+        const notesLabel = noted.every( ( section ) => isMine( section.ask ) ) ? __( 'Your notes', 'words-for-writers' ) : __( 'Writers’ notes', 'words-for-writers' );
+        const renderAsk = ( section ) => el( AskCard, {
+            key: section.key,
+            ask: section.ask,
+            replies: section.replies,
+            mine: isMine( section.ask ),
+            locked,
+            isActive: active === section.key,
+            onActivate: () => reveal( section.key, section.ask.id ),
+            onFocus: () => setActive( section.key ),
+            onResolve: () => resolve( section ).catch( fail ),
+            onRefer: () => referAsks( [ section.ask ] ),
+            onMove: move,
+        }, section.passes.map( renderPass ) );
+
+        /*
+         * The cards are in a docked sheet (dock.js, the sheet the app's Peek
+         * is in): beside the note on a wide pane, under it on a narrow one
+         * and on a phone, carried from one to the other by its header,
+         * resized by its inner edge, and put away to its header and brought
+         * back. The note gives way to it (--wfw-review-right and -bottom on
+         * .wfw-ed, see suggest.css), so its last line scrolls clear. Beside
+         * the note it lists every card; under it, the active one, with
+         * previous and next. Where it docks and its size are the device's.
+         */
+        const sheet = useRef();
+        const cardsBox = useRef();
+        const dock = useRef();
+        const sheetState = useRef();
+        if ( ! sheetState.current ) {
+            sheetState.current = { dock: null, side: null, bottom: null, folded: false, ...loadSheet() };
+        }
+        const [ docked, setDocked ] = useState( wide ? 'right' : 'bottom' );
+        const [ folded, setFolded ] = useState( false );
+        const mounted = sections.length > 0;
+        const rewatch = useRef();
+        const sheetOpen = useRef();
+        sheetOpen.current = shown && mounted;
+
+        const fold = ( to ) => {
+            sheetState.current.folded = to;
+            if ( dock.current ) {
+                dock.current.layout();
+            }
+        };
+
+        // The chip, or in the app its button in the pane's corner: opens and closes the cards, and brings them back when put away.
+        const toggle = useRef();
+        toggle.current = () => {
+            if ( shown && sheetState.current.folded ) {
+                fold( false );
+            } else {
+                setShown( ! shown );
+            }
+            setActive( active || keys[ 0 ] );
+        };
+        useEffect( () => agent.onToggle( () => toggle.current() ), [] );
+
+        useLayoutEffect( () => {
+            const node = sheet.current;
+            if ( ! mounted || ! node ) {
+                return;
+            }
+            const ed = node.parentElement;
+            const head = node.querySelector( '.wfw-dock__head' );
+            node.hidden = true;
+            dock.current = window.wfwDock( {
+                pane: ed,
+                el: node,
+                head,
+                grip: node.querySelector( '.wfw-dock__grip' ),
+                inner: node.querySelector( '.wfw-dock__inner' ),
+                drop: node.nextElementSibling,
+                state: sheetState.current,
+                defaults: { side: null, bottom: null },
+                docks: SHEET_DOCKS,
+                // Never over the note: a pane too narrow to have it beside, a phone's among them, has it under.
+                keepBeside: true,
+                auto: ( { W } ) => ( W < WIDE_PANE ? 'bottom' : 'right' ),
+                sideWidth: 280,
+                // Under the note it is as tall as the card it shows, up to half the pane.
+                bottomHeight: () => Math.min( ed.clientHeight * 0.5, head.offsetHeight + cardsBox.current.offsetHeight + 1 ),
+                minSide: 240,
+                minBottom: 96,
+                minShare: 0.12,
+                isOpen: () => sheetOpen.current,
+                pushVar: '--wfw-review-',
+                onLook( side, away ) {
+                    node.classList.toggle( 'wfw-review--rail', side !== 'bottom' );
+                    node.classList.toggle( 'wfw-review--sheet', side === 'bottom' );
+                    setDocked( side );
+                    setFolded( away );
+                },
+                onTap: () => fold( ! sheetState.current.folded ),
+                onChange: () => saveSheet( sheetState.current ),
+            } );
+            dock.current.layout();
+            // The card in view changes, and with it the height of the sheet under the note, while the writer has not set one.
+            const observer = new ResizeObserver( () => {
+                if ( sheetState.current.bottom === null && dock.current.dock() === 'bottom' ) {
+                    dock.current.relayout();
+                }
+            } );
+            const watch = () => {
+                observer.disconnect();
+                if ( cardsBox.current ) {
+                    observer.observe( cardsBox.current );
+                }
+            };
+            rewatch.current = watch;
+            watch();
+            return () => {
+                observer.disconnect();
+                dock.current.destroy();
+                dock.current = null;
+            };
+        }, [ mounted ] );
+
+        useLayoutEffect( () => {
+            if ( dock.current ) {
+                // The cards' box is a new one each time the sheet opens.
+                rewatch.current();
+                dock.current.layout();
+            }
+        }, [ shown ] );
+
+        const under = docked === 'bottom';
+        // Under the note the sheet shows one card, so one is always the active one there.
+        useEffect( () => {
+            if ( under && shown && keys.length && ! keys.includes( active ) ) {
+                setActive( keys[ 0 ] );
+            }
+        }, [ under, shown, active, keys.join() ] );
+        // The cards are made anew each time the sheet is opened, so each reads the note as it is then.
+        const opens = useRef( { count: 0, shown } );
+        if ( shown && ! opens.current.shown ) {
+            opens.current.count++;
+        }
+        opens.current.shown = shown;
 
         return el( Fragment, null,
-            open.length > 0 && el( Fill, { name: 'wfw-agent-actions' }, el( 'button', {
+            open.length > 0 && ! agent.inApp && el( Fill, { name: 'wfw-agent-actions' }, el( 'button', {
                 type: 'button',
                 className: 'wfw-chip',
                 'data-wfw-suggestions': open.length,
                 'aria-expanded': shown,
-                onClick: () => {
-                    setShown( ! shown );
-                    setActive( active || keys[ 0 ] );
-                },
+                onClick: () => toggle.current(),
             },
             /* translators: %d: number of suggestions. */
             sprintf( _n( '%d suggestion', '%d suggestions', open.length, 'words-for-writers' ), open.length ) ) ),
-            shown && sections.length > 0 && el( 'aside', { className: 'wfw-review wfw-review--' + ( wide ? 'rail' : 'sheet' ), 'aria-label': __( 'Suggestions', 'words-for-writers' ) },
-                el( 'header', { className: 'wfw-sheet__header wfw-review__header' },
-                    wide
-                        ? el( 'h2', null, __( 'Suggestions', 'words-for-writers' ) )
-                        : el( Fragment, null,
-                            el( Button, { icon: 'arrow-left-alt2', size: 'compact', label: __( 'Previous', 'words-for-writers' ), disabled: at < 1, onClick: () => setActive( keys[ at - 1 ] ) } ),
-                            el( 'span', { className: 'wfw-review__count' },
-                                /* translators: 1: the card's place, 2: how many cards. */
-                                sprintf( __( '%1$d of %2$d', 'words-for-writers' ), at + 1, keys.length ) ),
-                            el( Button, { icon: 'arrow-right-alt2', size: 'compact', label: __( 'Next', 'words-for-writers' ), disabled: at === keys.length - 1, onClick: () => setActive( keys[ at + 1 ] ) } ) ),
-                    el( Button, { className: 'wfw-review__close', icon: 'no-alt', size: 'compact', label: __( 'Close suggestions', 'words-for-writers' ), onClick: () => setShown( false ) } )
-                ),
-                el( 'div', { className: 'wfw-review__list' }, sections.map( ( section ) => ( section.pass
-                    ? renderPass( section.pass )
-                    : el( AskCard, {
-                        key: section.key,
-                        ask: section.ask,
-                        replies: section.replies,
-                        mine: !! user && user.id === section.ask.author,
-                        locked,
-                        isActive: active === section.key,
-                        onActivate: () => reveal( section.key, section.ask.id ),
-                        onFocus: () => setActive( section.key ),
-                        onResolve: () => resolve( section ).catch( fail ),
-                        onMove: move,
-                    }, section.passes.map( renderPass ) ) ) ) )
+            mounted && el( 'aside', { ref: sheet, className: 'wfw-review wfw-dock', 'aria-label': __( 'Suggestions', 'words-for-writers' ) },
+                el( 'div', { className: 'wfw-dock__grip', 'aria-hidden': true } ),
+                el( 'div', { className: 'wfw-dock__inner' },
+                    el( 'header', { className: 'wfw-dock__head wfw-review__header' },
+                        el( 'span', { className: 'wfw-dock__handle', 'aria-hidden': true } ),
+                        el( 'div', { className: 'wfw-review__title' }, under && ! folded
+                            ? el( Fragment, null,
+                                el( Button, { icon: 'arrow-left-alt2', size: 'compact', label: __( 'Previous', 'words-for-writers' ), disabled: at < 1, onClick: () => setActive( keys[ at - 1 ] ) } ),
+                                el( 'span', { className: 'wfw-review__count' },
+                                    /* translators: 1: the card's place, 2: how many cards. */
+                                    sprintf( __( '%1$d of %2$d', 'words-for-writers' ), at + 1, keys.length ) ),
+                                el( Button, { icon: 'arrow-right-alt2', size: 'compact', label: __( 'Next', 'words-for-writers' ), disabled: at === keys.length - 1, onClick: () => setActive( keys[ at + 1 ] ) } ) )
+                            : el( 'h2', null, __( 'Suggestions', 'words-for-writers' ) ) ),
+                        el( 'div', { className: 'wfw-dock__tools' },
+                            el( Button, { className: 'wfw-review__fold', 'data-dock-fold': '', icon: FOLD_ICON, size: 'compact', 'aria-expanded': ! folded, label: folded ? __( 'Bring back', 'words-for-writers' ) : __( 'Put away', 'words-for-writers' ), onClick: () => fold( ! folded ) } ),
+                            el( Button, { icon: 'no-alt', size: 'compact', label: __( 'Close suggestions', 'words-for-writers' ), onClick: () => setShown( false ) } ) )
+                    ),
+                    el( 'div', { className: 'wfw-dock__scroll' }, el( 'div', { key: opens.current.count, ref: cardsBox, className: 'wfw-review__cards' },
+                        passList.length + ( noted.length ? 1 : 0 ) > 1 && el( 'nav', { className: 'wfw-review__passes', 'aria-label': __( 'Passes', 'words-for-writers' ) },
+                            passList.map( ( pass ) => el( 'button', {
+                                key: pass.id,
+                                type: 'button',
+                                className: 'wfw-review__pass' + ( pass === activePass ? ' is-current' : '' ),
+                                'aria-current': pass === activePass ? 'true' : undefined,
+                                onClick: () => reveal( pass.cards[ 0 ].key ),
+                            }, pass.label, el( 'span', { className: 'wfw-review__pass-count' }, pass.cards.length ) ) ),
+                            // The notes' tab stays at the right end, whatever the passes are.
+                            noted.length > 0 && el( 'button', {
+                                type: 'button',
+                                className: 'wfw-review__pass wfw-review__pass--notes' + ( inNotes ? ' is-current' : '' ),
+                                'aria-current': inNotes ? 'true' : undefined,
+                                onClick: () => reveal( noted[ 0 ].key, noted[ 0 ].ask.id ),
+                            }, notesLabel, el( 'span', { className: 'wfw-review__pass-count' }, noted.length ) ) ),
+                        passList.map( renderPass ),
+                        noted.length > 0 && el( 'section', { className: 'wfw-notes' },
+                            el( 'header', { className: 'wfw-pass__header wfw-notes__header' },
+                                el( 'strong', null, notesLabel ),
+                                el( 'span', { className: 'wfw-pass__meta' },
+                                    /* translators: %d: number of notes. */
+                                    sprintf( _n( '%d note', '%d notes', noted.length, 'words-for-writers' ), noted.length ) ),
+                                el( 'span', { className: 'wfw-pass__actions' },
+                                    el( Button, { variant: 'link', className: 'wfw-notes__refer', label: __( 'Copy a prompt for your agent to answer all of these', 'words-for-writers' ), showTooltip: true, onClick: () => referAsks( noted.map( ( section ) => section.ask ), true ) }, __( 'Copy all', 'words-for-writers' ) ) ) ),
+                            noted.map( renderAsk ) ) ) )
+                )
             ),
+            mounted && el( 'div', { className: 'wfw-dock-drop', 'aria-hidden': true, hidden: true } ),
             asking && el( AskField, { target: asking, onSend: sendAsk, onClose: () => setAsking( null ) } )
         );
     }

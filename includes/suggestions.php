@@ -1512,6 +1512,8 @@ add_filter( 'heartbeat_received', function ( $response, $data ) {
  * - `notes` (bool): whether the note has a core note.
  * - `now` (int): the server's clock, to read `seen` against.
  * - `script`, `style` (string): where Review is (assets/suggest.js, assets/suggest.css).
+ * - `dock`, `dockStyle` (string): where the sheet its cards are in is (assets/dock.js,
+ *   assets/dock.css), which the app's Peek is in too; loaded before Review.
  * - `domain` (string) and `translations` (object|null): Review's strings, in
  *   the shape wp.i18n.setLocaleData() takes, since a script loaded on demand
  *   gets none from WordPress.
@@ -1539,6 +1541,8 @@ function wfw_agent_editor_data( $post ) {
     return $data + array(
         'script'       => add_query_arg( 'ver', wfw_asset_version( 'assets/suggest.js' ), WFW_URL . 'assets/suggest.js' ),
         'style'        => add_query_arg( 'ver', wfw_asset_version( 'assets/suggest.css' ), WFW_URL . 'assets/suggest.css' ),
+        'dock'         => add_query_arg( 'ver', wfw_asset_version( 'assets/dock.js' ), WFW_URL . 'assets/dock.js' ),
+        'dockStyle'    => add_query_arg( 'ver', wfw_asset_version( 'assets/dock.css' ), WFW_URL . 'assets/dock.css' ),
         'domain'       => $domain,
         'translations' => $translations['locale_data'][ $domain ] ?? $translations['locale_data']['messages'] ?? null,
         'inlineTags'   => explode( '|', WFW_INLINE_TAGS ),

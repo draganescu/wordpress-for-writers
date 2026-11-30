@@ -1163,6 +1163,29 @@ body.wfw-takeover #wpbody-content {
     display: inline-flex;
 }
 
+/* Suggestions, always last: an icon and how many wait on the note, in the accent. Only while some do. */
+.wfw-suggestions-toggle {
+    display: none;
+    box-shadow: none !important;
+    width: auto;
+    padding: 0 8px 0 5px;
+    gap: 3px;
+    font-size: 12px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: var( --wfw-accent ) !important;
+    background: color-mix( in srgb, var( --wfw-accent ) 12%, var( --wfw-editor-bg ) ) !important;
+}
+
+.wfw-suggestions-toggle:hover {
+    color: var( --wfw-accent ) !important;
+    background: color-mix( in srgb, var( --wfw-accent ) 20%, var( --wfw-editor-bg ) ) !important;
+}
+
+.wfw.has-note.has-suggestions .wfw-suggestions-toggle {
+    display: inline-flex;
+}
+
 /* Back to the list (phones only) */
 .wfw-back {
     display: none !important;

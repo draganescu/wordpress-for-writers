@@ -1,0 +1,248 @@
+/*
+ * A docked sheet (see dock.js): over one edge of a pane, beside what the pane
+ * holds or under it. dock.js places it in the pane's own pixels; what the
+ * pane holds gives way on the docked side, in the caller's own styles. Peek
+ * (peek.css, in the app) and Review (suggest.css, in the editor) are both one
+ * of these: what is here is all they share, and what each holds is its own.
+ */
+.wfw-dock {
+    position: absolute;
+    z-index: 5;
+    box-sizing: border-box;
+    background: var( --wfw-editor-bg );
+    color: var( --wfw-text );
+    /* Only the transform eases (see dock.js): moving it lays nothing out again. */
+    transition-property: transform, border-radius, box-shadow;
+    transition-duration: 0.3s;
+    transition-timing-function: cubic-bezier( 0.2, 0.9, 0.25, 1 );
+}
+
+.wfw-dock[hidden] {
+    display: none;
+}
+
+/* While its inner edge is dragged, its content keeps its width and the sheet shows what fits. */
+.wfw-dock.is-sizing {
+    overflow: hidden;
+}
+
+/* The sheet's content is clipped to its shape by this box, so the resize grip can reach past the sheet's edge. */
+.wfw-dock__inner {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    overflow: hidden;
+    border-radius: inherit;
+}
+
+/* Placed without easing: where it starts from, and while it is dragged. */
+.wfw-dock.is-still,
+.is-dock-dragging .wfw-dock {
+    transition: none;
+}
+
+.wfw-dock.is-right {
+    border-left: 1px solid var( --wfw-border );
+}
+
+.wfw-dock.is-left {
+    border-right: 1px solid var( --wfw-border );
+}
+
+.wfw-dock.is-bottom {
+    border-radius: 18px 18px 0 0;
+    box-shadow: 0 -1px 0 var( --wfw-border ), 0 -10px 28px rgba( 0, 0, 0, 0.12 );
+}
+
+/* Over the pane rather than beside it, and while it is carried: lifted off the page. */
+.wfw-dock.is-over:is( .is-right, .is-left ),
+.is-dock-dragging .wfw-dock {
+    box-shadow: 0 0 0 1px var( --wfw-border ), 0 12px 40px rgba( 0, 0, 0, 0.18 );
+}
+
+.is-dock-dragging .wfw-dock {
+    border-radius: 14px;
+    opacity: 0.96;
+}
+
+.is-dock-dragging iframe {
+    pointer-events: none; /* The frames would swallow the drag. */
+}
+
+.is-dock-dragging {
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+/* Where the sheet would dock if let go. */
+.wfw-dock-drop {
+    position: absolute;
+    z-index: 4;
+    box-sizing: border-box;
+    border: 2px solid var( --wfw-accent );
+    border-radius: 14px;
+    background: color-mix( in srgb, var( --wfw-accent ) 10%, transparent );
+    pointer-events: none;
+    transition: left 0.18s ease, top 0.18s ease, width 0.18s ease, height 0.18s ease;
+}
+
+.wfw-dock-drop[hidden] {
+    display: none;
+}
+
+/*
+ * The inner edge resizes the sheet: a grip wider than it looks, half of it
+ * past the edge, over the pane, so it is easy to catch. A line shows on it
+ * when it's pointed at.
+ */
+.wfw-dock__grip {
+    position: absolute;
+    z-index: 3;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+.wfw-dock__grip::after {
+    content: "";
+    position: absolute;
+    background: var( --wfw-accent );
+    opacity: 0;
+    transition: opacity 0.15s ease;
+}
+
+.wfw-dock__grip:hover::after,
+.is-dock-dragging .wfw-dock__grip::after {
+    opacity: 0.55;
+}
+
+.wfw-dock:is( .is-right, .is-left ) .wfw-dock__grip {
+    top: 0;
+    bottom: 0;
+    width: 16px;
+    cursor: col-resize;
+}
+
+.wfw-dock.is-right .wfw-dock__grip {
+    left: -8px;
+}
+
+.wfw-dock.is-left .wfw-dock__grip {
+    right: -8px;
+}
+
+.wfw-dock:is( .is-right, .is-left ) .wfw-dock__grip::after {
+    top: 0;
+    bottom: 0;
+    left: 6px;
+    width: 3px;
+}
+
+.wfw-dock.is-bottom .wfw-dock__grip {
+    top: -8px;
+    left: 0;
+    right: 0;
+    height: 24px;
+    cursor: row-resize;
+}
+
+/* Put away, the sheet is its header alone. Beside the pane the header stands on end: a rail. */
+.wfw-dock.is-folded .wfw-dock__scroll {
+    display: none;
+}
+
+.wfw-dock.is-folded:is( .is-right, .is-left ) .wfw-dock__head {
+    flex-direction: column-reverse;
+    justify-content: flex-end;
+    height: 100%;
+    padding: 10px 0;
+    gap: 8px;
+    cursor: pointer;
+}
+
+.wfw-dock.is-folded:is( .is-right, .is-left ) .wfw-dock__tools {
+    flex-direction: column;
+}
+
+/* Put away / bring back: an arrow toward the edge the sheet is docked on, turned round while it's away. */
+.wfw-dock.is-left [data-dock-fold] svg,
+.wfw-dock.is-right.is-folded [data-dock-fold] svg {
+    transform: rotate( 180deg );
+}
+
+.wfw-dock.is-left.is-folded [data-dock-fold] svg {
+    transform: none;
+}
+
+.wfw-dock.is-bottom [data-dock-fold] svg {
+    transform: rotate( 90deg );
+}
+
+.wfw-dock.is-bottom.is-folded [data-dock-fold] svg {
+    transform: rotate( -90deg );
+}
+
+/* The header: what the sheet holds, by name, then its tools. It is what the sheet is moved by. */
+.wfw-dock__head {
+    position: relative;
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    height: 52px;
+    box-sizing: border-box;
+    padding: 0 8px 0 12px;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    cursor: grab;
+}
+
+.is-dock-dragging .wfw-dock__head {
+    cursor: grabbing;
+}
+
+.wfw-dock__handle {
+    display: none;
+    position: absolute;
+    top: 6px;
+    left: 50%;
+    width: 36px;
+    height: 4px;
+    margin-left: -18px;
+    border-radius: 2px;
+    background: var( --wfw-list-muted, var( --wfw-muted ) );
+    opacity: 0.4;
+    pointer-events: none;
+}
+
+.wfw-dock.is-bottom .wfw-dock__handle {
+    display: block;
+}
+
+.wfw-dock.is-bottom .wfw-dock__head {
+    padding-top: 8px;
+}
+
+.wfw-dock__tools {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 2px;
+}
+
+/* What the sheet holds scrolls in it, and stays in it. */
+.wfw-dock__scroll {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    outline: none;
+}
+
+@media ( prefers-reduced-motion: reduce ) {
+    .wfw-dock,
+    .wfw-dock-drop {
+        transition: none;
+    }
+}
