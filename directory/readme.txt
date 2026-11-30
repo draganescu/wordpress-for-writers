@@ -4,7 +4,7 @@ Tags: writing, editor, distraction-free, notes, admin
 Requires at least: 7.1
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 0.9.0
+Stable tag: 0.9.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -96,6 +96,12 @@ No. The plugin makes no external requests and collects no data.
 
 == Changelog ==
 
+= 0.9.1 =
+* Suggestions open from a small button, last among the editor's buttons, and their cards are in a sheet you can dock beside the note or under it, resize, and put away, as Peek's is.
+* When an agent suggests new blocks, a marker in the note shows where they would go.
+* Each pass of an agent's has its own tab, with Accept all, Peek all and Copy all for the whole pass.
+* Your notes for an agent are listed together, and you can copy one as a reference or all of them as a prompt for the agent to answer.
+
 = 0.9.0 =
 * Agents: an AI agent connected to your site can read your notes and suggest changes to them, and never changes a note itself. Suggestions wait beside the note in the editor, each marked on its passage with a card, to accept (with Undo) or dismiss.
 * Ask: select a passage and leave a question on it for an agent.
@@ -114,6 +120,9 @@ No. The plugin makes no external requests and collects no data.
 * The installed app opens in wp-admin, and the note list runs to the foot of the screen.
 
 == Upgrade Notice ==
+
+= 0.9.1 =
+Suggestions get a sheet of their own that docks beside or under the note, with a tab for each pass and markers for new blocks.
 
 = 0.9.0 =
 Agents can suggest changes to your notes for you to accept or dismiss, and plugins can add blocks to the editor.
