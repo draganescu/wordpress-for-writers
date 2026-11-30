@@ -135,7 +135,7 @@
      * What suggest.js finds, in window.wfwAgent:
      *
      * - config: wfwEditor.agent (see wfw_agent_editor_data() in
-     *   includes/suggestions.php): seen, notes, now, script, style, domain,
+     *   includes/suggestions.php): seen, notes, now, script, style, dock, dockStyle, domain,
      *   translations, inlineTags.
      * - postId: the note's id, a number.
      * - hidden(): whether the app has this editor out of view, behind another tab or a panel.
@@ -145,19 +145,25 @@
      *   there is a canvas, and each time it changes (null when it goes); it
      *   returns a function that stops listening.
      * - post( message ): sends { source: 'wfw-frame', ...message } to the app.
+     * - inApp: whether the editor is in the app, which then has the button
+     *   that opens and closes the cards, in its pane's corner; outside it
+     *   Review draws its own chip. onToggle( listener ) calls listener() each
+     *   time the app's button is used; it returns a function that stops listening.
      * - start( Review ): suggest.js calls it once, with a component. The editor
      *   renders el( Review ), with no props, as the last child of .wfw-ed,
      *   inside its providers (SlotFillProvider, ShortcutProvider,
      *   EditorProvider, ThemeProvider), so Review reads the same stores, takes
      *   part in the same undo and can fill the editor's slots: core's, and
      *   'wfw-agent-actions', a Slot before the saved state in .wfw-actions (for
-     *   the chip beside Save). Its strings are translated before it runs:
+     *   the chip beside Save, outside the app). Its strings are translated before it runs:
      *   wp.i18n has them under config.domain.
      */
     const agentConfig = config.agent || {};
     // The page's config holds Review's script only where Review is to be loaded.
     const agentWanted = !! agentConfig.script;
     let agentReview = null;
+    // What Review does when the app's suggestions button is used.
+    const agentToggles = new Set();
     // Set while AgentReview is mounted: tells it that suggest.js has handed Review over.
     let onAgentReview = null;
 
@@ -175,6 +181,11 @@
                 return () => canvasListeners.delete( listener );
             },
             post,
+            inApp,
+            onToggle( listener ) {
+                agentToggles.add( listener );
+                return () => agentToggles.delete( listener );
+            },
             start( Review ) {
                 agentReview = Review;
                 if ( onAgentReview ) {
@@ -187,14 +198,24 @@
         if ( agentConfig.translations ) {
             wp.i18n.setLocaleData( agentConfig.translations, agentConfig.domain );
         }
-        const style = document.createElement( 'link' );
-        style.rel = 'stylesheet';
-        style.id = 'wfw-suggest-css';
-        style.href = agentConfig.style;
-        document.head.appendChild( style );
-        const script = document.createElement( 'script' );
-        script.src = agentConfig.script;
-        document.head.appendChild( script );
+        // The sheet Review's cards are in (dock.js, dock.css; the app's Peek is in one too), then Review, in that order.
+        [ agentConfig.dockStyle, agentConfig.style ].forEach( ( href ) => {
+            const style = document.createElement( 'link' );
+            style.rel = 'stylesheet';
+            style.href = href;
+            if ( href === agentConfig.style ) {
+                style.id = 'wfw-suggest-css';
+            }
+            document.head.appendChild( style );
+        } );
+        const load = ( src, then ) => {
+            const script = document.createElement( 'script' );
+            script.src = src;
+            script.onload = then;
+            document.head.appendChild( script );
+        };
+        // Without its sheet Review has nowhere to be, and is left out: the note is still there to write.
+        load( agentConfig.dock, () => load( agentConfig.script ) );
     }
 
     // Review, once suggest.js has handed it over.
@@ -1291,6 +1312,10 @@
         }
         if ( type === 'focus' ) {
             focusQuickBlock();
+            return;
+        }
+        if ( type === 'review' ) {
+            agentToggles.forEach( ( listener ) => listener() );
             return;
         }
         if ( type === 'restore-version' ) {

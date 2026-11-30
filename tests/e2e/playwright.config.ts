@@ -26,6 +26,14 @@ export default defineConfig( {
     workers: 1,
     retries: process.env.CI ? 2 : 0,
     timeout: 100_000,
+    /*
+     * The site's Apache (prefork, as wp-env's image has it) keeps a worker on
+     * each idle connection for 5 seconds (KeepAliveTimeout), and has few
+     * workers to spare, least of all soon after it starts. A request that
+     * finds none free waits for one, for up to those 5 seconds: an assertion
+     * that waits on the server is given longer than that.
+     */
+    expect: { timeout: 12_000 },
     reportSlowTests: null,
     testDir: '.',
     testMatch: '*.spec.ts',

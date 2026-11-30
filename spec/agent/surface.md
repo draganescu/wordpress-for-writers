@@ -11,7 +11,7 @@ Names, values and limits in this file are the spec's own choice unless a line ci
 | Store | `includes/suggestions.php` | The records below, the functions that read and write them, and the REST routes the editor uses |
 | Abilities | `includes/abilities.php` | The category, the abilities of `abilities.md` and the guide. Holds no storage code: it calls the store |
 | `wp writer` | `includes/abilities-cli.php`, loaded only under WP-CLI | The command below |
-| Review | `assets/suggest.js`, `assets/suggest.css` | `editor.md`. Loaded by the editor on demand |
+| Review | `assets/suggest.js`, `assets/suggest.css` | `editor.md`. Loaded by the editor on demand, after `assets/dock.js` and `assets/dock.css`: the docked sheet its cards are in, which the app's Peek is in too |
 | Stub | In `assets/editor.js` | Decides whether Review is loaded, and nothing else of the surface |
 
 The three PHP files and the two assets can be deleted together, with the stub, and the plugin works as it did before.
@@ -160,7 +160,7 @@ Registered with `WP_CLI::add_command( 'writer', … )` only under WP-CLI. Three 
 
 ## What a site pays (A10)
 
-- Where `wfw_agent_seen` does not exist and the note has no core note, the editor page loads nothing of the surface and sends no request for it. It learns both from its config when it loads (`wfwEditor.agent`: `seen`, `notes`, `now`, and only when Review is to be loaded `script`, `style`, `domain`, `translations`, `inlineTags`, the inline tags of Reading a note). If a way in is first used while the app is open, the app learns of it from the first `suggestions` message that counts a suggestion. The app learns of the site from `wfwSettings.agent` (`seen`, `styleSheet`, `styleSheetMax`) and adds no control while `seen` is 0.
+- Where `wfw_agent_seen` does not exist and the note has no core note, the editor page loads nothing of the surface and sends no request for it. It learns both from its config when it loads (`wfwEditor.agent`: `seen`, `notes`, `now`, and only when Review is to be loaded `script`, `style`, `dock`, `dockStyle` (the sheet its cards are in, `assets/dock.js` and `assets/dock.css`, loaded before it), `domain`, `translations`, `inlineTags`, the inline tags of Reading a note). If a way in is first used while the app is open, the app learns of it from the first `suggestions` message that counts a suggestion. The app learns of the site from `wfwSettings.agent` (`seen`, `styleSheet`, `styleSheetMax`) and adds no control while `seen` is 0.
 - Otherwise the stub loads Review. While the editor is in view and `wfw_agent_seen` is less than 10 minutes old, Review asks for the note's suggestions every 5 seconds. Outside that it learns of new ones from the Heartbeat the editor already runs.
 - Registering the abilities costs what `wp_register_ability()` costs, on requests where the Abilities API fires its hooks.
 
