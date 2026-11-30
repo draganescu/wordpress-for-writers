@@ -283,6 +283,60 @@ test.describe( 'The app, on a site an agent has used', () => {
         await page.waitForTimeout( 500 );
         await expect( peek ).toBeHidden();
     } );
+
+    test( 'Peek’s sheet docks beside or under the editor, which gives way to it', async ( { page } ) => {
+        await page.setViewportSize( { width: 1600, height: 900 } );
+        await openApp( page );
+        await openInApp( page, noted );
+        const editor = page.locator( '.wfw-editor' );
+        const peek = page.locator( '.wfw-peek' );
+        const frame = page.locator( '.wfw-editor iframe:not( .is-hidden )' );
+        // What the editor gives way by on an edge (app.css's inset, which the sheet sets as it is placed).
+        const inset = ( edge: string ) => editor.evaluate( ( el, name ) => parseFloat( ( el as HTMLElement ).style.getPropertyValue( '--wfw-editor-inset-' + name ) ) || 0, edge );
+        const box = async ( of: typeof peek ) => ( await of.boundingBox() )!;
+
+        // Picked from the pane's button, another note opens to read, beside the editor.
+        await page.locator( '[data-action="peek-pick"]' ).click();
+        await page.locator( '.wfw-palette__item', { hasText: 'Nothing waits here' } ).click();
+        await expect( peek ).toBeVisible();
+        await expect( peek ).toHaveClass( /is-right/ );
+        await expect( peek ).not.toHaveClass( /is-over/ );
+        await expect( peek.locator( '.wfw-peek__title' ) ).toHaveText( 'Nothing waits here' );
+        // The editor ends where the sheet begins.
+        await expect.poll( async () => Math.round( ( await box( peek ) ).width ) - await inset( 'right' ) ).toBe( 0 );
+        await expect.poll( async () => Math.abs( ( await box( frame ) ).x + ( await box( frame ) ).width - ( await box( peek ) ).x ) ).toBeLessThan( 2 );
+
+        // Put away, it is its header on end, and the editor has the room back; then brought back.
+        const fold = peek.locator( '[data-action="peek-fold"]' );
+        await fold.click();
+        await expect( peek ).toHaveClass( /is-folded/ );
+        await expect( fold ).toHaveAttribute( 'aria-expanded', 'false' );
+        await expect.poll( () => inset( 'right' ) ).toBe( 44 );
+        await fold.click();
+        await expect( peek ).not.toHaveClass( /is-folded/ );
+        await expect.poll( async () => Math.round( ( await box( peek ) ).width ) - await inset( 'right' ) ).toBe( 0 );
+
+        // Carried by its header to the bottom of the pane, it docks under the editor.
+        const head = await box( peek.getByRole( 'tab' ).first() );
+        const pane = await box( editor );
+        await page.mouse.move( head.x + head.width / 2, head.y + head.height / 2 );
+        await page.mouse.down();
+        await page.mouse.move( pane.x + pane.width / 2, pane.y + pane.height / 2, { steps: 5 } );
+        await page.mouse.move( pane.x + pane.width / 2, pane.y + pane.height - 40, { steps: 5 } );
+        await page.mouse.up();
+        await expect( peek ).toHaveClass( /is-bottom/ );
+        await expect.poll( () => inset( 'right' ) ).toBe( 0 );
+        await expect.poll( async () => Math.round( ( await box( peek ) ).height ) - await inset( 'bottom' ) ).toBe( 0 );
+        await expect.poll( async () => Math.abs( ( await box( frame ) ).y + ( await box( frame ) ).height - ( await box( peek ) ).y ) ).toBeLessThan( 2 );
+        // Where the writer left it is the device's.
+        expect( await page.evaluate( () => JSON.stringify( window.localStorage ) ) ).toContain( 'bottom' );
+
+        // Closed, the editor has the whole pane again.
+        await peek.locator( '[data-action="peek-close"]' ).click();
+        await expect( peek ).toBeHidden();
+        await expect.poll( () => inset( 'bottom' ) ).toBe( 0 );
+        await expect.poll( async () => Math.round( ( await box( frame ) ).height - ( await box( editor ) ).height ) ).toBe( 0 );
+    } );
 } );
 
 test.describe( 'The app, on a site no agent has used', () => {

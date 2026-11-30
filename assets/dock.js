@@ -246,8 +246,12 @@ window.wfwDock = function ( options ) {
             // Comes in from its edge.
             slide( offstage( dock, to, box ), to, dock, box );
         } else if ( ! animate ) {
-            settle();
-            placeStill( to );
+            // Where it is already, or is sliding to: left alone, so a slide under way runs to its end.
+            const same = shown.dock === dock && [ 'left', 'top', 'width', 'height' ].every( ( side ) => shown.box[ side ] === to[ side ] );
+            if ( ! same ) {
+                settle();
+                placeStill( to );
+            }
         } else if ( shown.dock !== dock ) {
             flip( shown.box, to );
         } else {

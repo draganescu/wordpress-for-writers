@@ -592,9 +592,23 @@ test.describe( 'Review', () => {
         await expect( marks( page ) ).toHaveAttribute( 'data-wfw-marks', '2' );
         await expect( page.locator( '.wfw-review' ) ).toBeHidden();
 
+        // Its slide in runs its length: nothing places the sheet again and cuts it short.
+        await page.emulateMedia( { reducedMotion: 'no-preference' } );
+        await page.evaluate( () => {
+            const review = document.querySelector( '.wfw-review' )!;
+            [ 'transitionrun', 'transitionend', 'transitioncancel' ].forEach( ( type ) => review.addEventListener( type, ( event ) => {
+                if ( event.target === review && ( event as TransitionEvent ).propertyName === 'transform' ) {
+                    ( ( window as any ).wfwSlide ||= [] ).push( performance.now() );
+                }
+            } ) );
+        } );
         await chip.click();
         const sheet = page.locator( '.wfw-review--sheet' );
         await expect( sheet ).toBeVisible();
+        await expect.poll( () => page.evaluate( () => ( ( window as any ).wfwSlide || [] ).length ) ).toBe( 2 );
+        const [ began, ended ] = await page.evaluate( () => ( window as any ).wfwSlide );
+        expect( ended - began ).toBeGreaterThan( 250 );
+        await page.emulateMedia( { reducedMotion: 'reduce' } );
         // It slides in from under the pane, and the note ends where it begins.
         await expect.poll( async () => {
             const box = ( await sheet.boundingBox() )!;
