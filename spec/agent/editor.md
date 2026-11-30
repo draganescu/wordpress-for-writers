@@ -10,14 +10,17 @@ Everything here is drawn by Review (`assets/suggest.js`, `assets/suggest.css`), 
 |---|---|---|---|
 | W1 | Passage | The passage a suggestion is about is highlighted in `--wfw-mark`. For an edit it is also struck through. The mark is drawn over the canvas with the CSS Custom Highlight API (spike S2) and is never part of the note's content | For each open suggestion that has a passage and is not out of date |
 | W2 | Card | One card per open suggestion, in a rail beside the note, in the order of their passages; details and out-of-date suggestions come last. A card shows its kind, the proposal and the reason | While the note has open suggestions or unresolved asks |
-| W3 | Pass header | Above the cards of a pass: its label, "Agent", the time, "Accept all", "Peek" and "Copy" | For each pass with an open suggestion |
-| W4 | Chip | Beside Save: "{n} suggestions". A click opens the rail, or the sheet on a narrow pane | While the note has open suggestions |
+| W3 | Pass header | Above the cards of a pass, in a band across the sheet: its label, how many suggestions it has, "Agent", the time, and "Accept all", "Peek all" and "Copy all". The band and the word "all" say the actions are the pass's, not those of the card under them | For each pass with an open suggestion |
+| W3b | Pass tabs | At the top of the cards, one tab per pass of the agent's with its label and its count, and one for the writers' notes: every ask, with what answers it, is one set, "Your notes" ("Writers' notes" when one is another writer's), listed after the passes under a header with its count. Its tab is always the last and stays at the right end of the row. The tab of the active card's set is current. A tab makes the first card of its set active and brings it into view, so under the note it shows that set, with its header and, for a pass, its "Peek all" | While the note has more than one set |
+| W4 | Chip | In the app, a small button in the accent, always the last of the editor pane's buttons (after Focus mode, Peek and Past versions): an icon and the count. Outside the app, beside Save: "{n} suggestions". A click opens the rail, or the sheet on a narrow pane, and closes it | While the note has open suggestions |
 | W5 | List count | A dot and the count on the note's row in the note list | While the note has open suggestions. The editor tells the app with a `suggestions` message; for notes not open, the app reads the `wfw_suggestions` REST field |
 | W6 | Ask | Core's own marker on the passage, and a card "You asked" with the question, its replies and Resolve | For each unresolved ask |
 
+A suggestion to insert blocks has no passage. Where the blocks would go, between the block they follow and the next or above the first block, the canvas shows a marker: a dashed line in `--wfw-mark` with a plus at its start. It is in a layer of its own beside the canvas's body, never part of the note's content, and inserts that go to one place share a marker. A click on its plus makes the suggestion active (the line lets clicks and selections through to the note); it is drawn also where the browser has no Custom Highlight API, and the marker of the active suggestion is solid, in `--wfw-accent`.
+
 A core note marker (`mark.wp-note`) is content, and is drawn by the `core/note` format the editor already registers. W1 is not content.
 
-The rail is 280px wide beside the note when the editor pane is at least 900px wide. Below that the cards are a sheet at the foot of the editor, showing the active card, with previous and next. The rail and the sheet each have a Close control, and the chip opens them again. With asks and no open suggestions there is no chip, and Close is the only way to hide the rail. On a phone the sheet is the only form (A12).
+The cards are in a docked sheet, the same component the app's Peek is in (`assets/dock.js`, `assets/dock.css`), with the same ways of handling it. It docks beside the note, on the right (the rail, 280px wide at first) when the editor pane is at least 900px wide, and under it below that (the sheet, as tall as the card it shows, up to half the pane). The writer can carry it from one to the other by its header, resize it by its inner edge (a double-click on the edge puts it back), and put it away to its header alone, by the header's Put away control or a tap on the header, and bring it back the same way. Where it docks and its size are kept on the device. It is never over the note: beside it, it is no wider than leaves the pane 420px, and a pane too narrow for that (under 660px) has it under whatever was kept. Beside the note it lists every card; under it, the active card, with previous and next. The note gives way to it: the canvas ends where the sheet begins, so the last line scrolls into view beside or above it. It has a Close control, and the chip opens it again, or brings it back when it is put away. With asks and no open suggestions there is no chip, and Close is the only way to hide the rail. On a phone the sheet is the only form (A12).
 
 The marks do not depend on the way in (A11). Nothing shows which agent product made a suggestion: the surface does not know it.
 
@@ -72,15 +75,16 @@ There is no model on the site and nothing here calls one: an ask waits until an 
 
 Nothing reaches an agent from the editor: the writer carries it. To have a suggestion changed, they copy a reference to it and paste it where they talk to their agent, then say what they want.
 
-- The active card has a control, "Copy a reference for your agent", beside its actions. W3 has "Copy", for every open suggestion of the pass.
+- The active card has a control, "Copy a reference for your agent", beside its actions. W3 has "Copy all", for every open suggestion of the pass.
 - The reference is plain text on the clipboard, in the site's language, ending in a blank line for the writer to type after. For one suggestion: `About suggestion {id} on note {id} (“{title}”), from the pass “{label}”:` and, on the next line, what it proposes: for an edit, `“{quote}” → “{replacement}”`. For a pass: `About the pass “{label}” on note {id} (“{title}”):` and a line for each, `Suggestion {id}: …`. A quoted passage is on one line and at most 160 characters.
+- An ask's card has the same control, and the header of the writers' notes has "Copy all". For one ask: `About ask {id} on note {id} (“{title}”):` and, on the next line, the question. For all of them, a prompt the agent can act on as it is: `Go through the asks I left on note {id} (“{title}”) and answer each one, as a reply to it:` and a line for each, `Ask {id}: “{question}”`. "Copy all" copies the prompt also when there is only one ask, and says "the asks left on" when not all of them are the writer's own. The snackbar for all of them says "Copied. Paste it to your agent."
 - The ids are the ones the abilities take. The guide tells an agent what a named suggestion means: withdraw it and suggest again (`abilities.md`, Guide).
 - A snackbar says "Copied. Paste it to your agent and say what to change."
 - It is offered when the note is locked too: it changes nothing.
 
 ## Peek with a pass applied
 
-W3 has a second action, "Peek". It opens a peek sheet beside the editor that shows the note as it would read with every suggestion of that pass accepted. The editor works the text out and hands it to the app, which shows it as any peek: read only, with selectable text. Nothing is changed by it.
+W3 has a second action, "Peek all". It opens a peek sheet beside the editor that shows the note as it would read with every suggestion of that pass accepted. The editor works the text out and hands it to the app, which shows it as any peek: read only, with selectable text. Nothing is changed by it.
 
 The sheet holds the text as it was when Peek was pressed; pressing Peek again replaces it. A sheet holds one pass.
 
@@ -91,13 +95,15 @@ Between the editor frame and the app, in the shapes the two already use (`source
 | From | Type | Carries |
 |---|---|---|
 | Editor | `suggestions` | `count`, the note's open suggestions, sent once Review has them and whenever the count changes. The app takes it from any open tab's editor, for that tab's note |
+| App | `review` | Nothing. The app's chip was used: the editor in view opens or closes its cards |
 | Editor | `peek-pass` | `title`, `content`, `label`, for Peek with a pass applied. `content` is the note's block markup with the pass applied and core note markers taken out. The app takes it only from the editor in view, cleans it as it does any peek, and keeps none of it |
 
 ## For tests
 
-- The chip has `data-wfw-suggestions` with the count.
+- The chip has `data-wfw-suggestions` with the count: `.wfw-suggestions-toggle` in the app, a button in `.wfw-actions` in the editor outside it.
 - A card has `data-wfw-suggestion` with the id, and `data-wfw-state` of `open`, `active` or `stale`.
 - An ask's card has `data-wfw-ask` with the ask's id.
 - The control that copies a reference has the class `wfw-card__refer` on a card and `wfw-pass__refer` in a pass header.
 - The Ask button in the block toolbar has the class `wfw-ask-button`.
 - The canvas document's root has `data-wfw-marks` with the number of W1 marks drawn.
+- It has `data-wfw-inserts` with the number of markers of new blocks; each marker is a `.wfw-insert`, `.is-active` for the active suggestion.

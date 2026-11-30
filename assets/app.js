@@ -455,6 +455,7 @@
                     <button class="wfw-icon-btn wfw-peek-toggle" data-action="peek-pick" title="${ esc( __( 'Peek at a note', 'wordpress-for-writers' ) ) }" aria-label="${ esc( __( 'Peek at a note', 'wordpress-for-writers' ) ) }">${ icon( 'peek' ) }</button>
                     <button class="wfw-icon-btn wfw-peek-toggle" data-action="peek-this-versions" title="${ esc( __( 'Past versions of this note', 'wordpress-for-writers' ) ) }" aria-label="${ esc( __( 'Past versions of this note', 'wordpress-for-writers' ) ) }">${ icon( 'restore' ) }</button>
                     <button class="wfw-icon-btn wfw-tabs-toggle" data-action="tabs-menu" aria-haspopup="menu" aria-expanded="false" aria-controls="wfw-tabs-menu" title="${ esc( __( 'Switch tab', 'wordpress-for-writers' ) ) }" aria-label="${ esc( __( 'Switch tab', 'wordpress-for-writers' ) ) }">${ icon( 'tabs' ) }<span class="wfw-tabs-toggle__count" aria-hidden="true"></span></button>
+                    <button class="wfw-icon-btn wfw-suggestions-toggle" data-action="suggestions">${ icon( 'status' ) }<span class="wfw-suggestions-toggle__count" aria-hidden="true"></span></button>
                 </div>
                 <div class="wfw-editor__placeholder">${ icon( 'notes' ) }<span>${ esc( __( 'Select a note or start a new one', 'wordpress-for-writers' ) ) }</span></div>
             </main>
@@ -648,6 +649,26 @@
             const title = tab.title || untitledLabel( tab.format );
             return `<button class="wfw-menu__item${ tab.title ? '' : ' is-empty' }" role="menuitemradio" aria-checked="${ active ? 'true' : 'false' }" tabindex="-1" data-action="tabs-menu-item" data-tab="${ tab.key }">${ active ? icon( 'check' ) : '<span class="wfw-menu__spacer"></span>' }<span>${ esc( title ) }</span></button>`;
         } ).join( '' );
+    }
+
+    /*
+     * Suggestions, last of the pane's buttons: how many wait on the note in
+     * view, as its editor last told it (W4 in spec/agent/editor.md). It opens
+     * and closes the cards in that editor; with none waiting it is not there.
+     */
+    function syncSuggestionsToggle() {
+        const count = ( current && current.suggestions ) || 0;
+        root.classList.toggle( 'has-suggestions', count > 0 );
+        const button = root.querySelector( '.wfw-suggestions-toggle' );
+        if ( ! button ) {
+            return;
+        }
+        /* translators: %d: how many suggestions wait on a note. */
+        const text = sprintf( _n( '%d suggestion', '%d suggestions', count, 'wordpress-for-writers' ), count );
+        button.title = text;
+        button.setAttribute( 'aria-label', text );
+        button.dataset.wfwSuggestions = count;
+        button.querySelector( '.wfw-suggestions-toggle__count' ).textContent = count;
     }
 
     // Keeps the button's count and the open menu's items current with the tabs;
@@ -1114,6 +1135,11 @@
     function loadTab( tab ) {
         dropFrame( tab );
         tab.stale = false;
+        // Its editor says how many suggestions wait, once it knows.
+        tab.suggestions = 0;
+        if ( tab === current ) {
+            syncSuggestionsToggle();
+        }
         tab.frame = document.createElement( 'iframe' );
         // aria-label rather than title: Safari shows an iframe's title as a hover tooltip.
         tab.frame.setAttribute( 'aria-label', __( 'Editor', 'wordpress-for-writers' ) );
@@ -1160,6 +1186,7 @@
         tabs.forEach( ( t ) => setHidden( t, t !== tab ) );
         root.classList.toggle( 'has-note', !! tab );
         PEEK.paneChanged( previous, tab );
+        syncSuggestionsToggle();
         if ( ! tab ) {
             editor.insertAdjacentHTML( 'beforeend', `<div class="wfw-editor__placeholder">${ icon( 'notes' ) }<span>${ esc( __( 'Select a note or start a new one', 'wordpress-for-writers' ) ) }</span></div>` );
         } else if ( ! tab.frame || tab.frame.classList.contains( 'is-loading' ) ) {
@@ -1467,6 +1494,10 @@
                     // An agent has used the site since the app loaded: the list and the account menu catch up.
                     settings.agent.seen = Math.round( Date.now() / 1000 );
                     renderSidebar();
+                }
+                tab.suggestions = data.count;
+                if ( tab === current ) {
+                    syncSuggestionsToggle();
                 }
                 const listed = state.notes.find( ( n ) => n.id === tab.id );
                 if ( listed ) {
@@ -3456,6 +3487,11 @@
                 break;
             case 'toggle-focus':
                 toggleFocus();
+                break;
+            case 'suggestions':
+                if ( current ) {
+                    postToEditor( current, { type: 'review' } );
+                }
                 break;
             case 'appearance':
                 openAppearance();

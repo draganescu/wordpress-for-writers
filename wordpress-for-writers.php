@@ -263,8 +263,11 @@ add_action( 'admin_enqueue_scripts', function ( $hook ) {
         wp_enqueue_style( 'wfw-app', WFW_URL . 'assets/app.css', array( 'wp-components' ), wfw_asset_version( 'assets/app.css' ) );
         // Peek (a note read in a sheet beside the editor) is its own script and styles; its note reads as in the editor (note-flow.css).
         wp_register_style( 'wfw-note-flow', WFW_URL . 'assets/note-flow.css', array(), wfw_asset_version( 'assets/note-flow.css' ) );
-        wp_enqueue_style( 'wfw-peek', WFW_URL . 'assets/peek.css', array( 'wfw-app', 'wfw-note-flow' ), wfw_asset_version( 'assets/peek.css' ) );
-        wp_register_script( 'wfw-peek', WFW_URL . 'assets/peek.js', array( 'wp-api-fetch', 'wp-i18n', 'wp-date' ), wfw_asset_version( 'assets/peek.js' ), true );
+        // Its sheet is a docked sheet (dock.js, dock.css), which Review's in the editor is too.
+        wp_register_style( 'wfw-dock', WFW_URL . 'assets/dock.css', array(), wfw_asset_version( 'assets/dock.css' ) );
+        wp_register_script( 'wfw-dock', WFW_URL . 'assets/dock.js', array(), wfw_asset_version( 'assets/dock.js' ), true );
+        wp_enqueue_style( 'wfw-peek', WFW_URL . 'assets/peek.css', array( 'wfw-app', 'wfw-note-flow', 'wfw-dock' ), wfw_asset_version( 'assets/peek.css' ) );
+        wp_register_script( 'wfw-peek', WFW_URL . 'assets/peek.js', array( 'wp-api-fetch', 'wp-i18n', 'wp-date', 'wfw-dock' ), wfw_asset_version( 'assets/peek.js' ), true );
         wp_add_inline_style( 'wfw-app', wfw_appearance_css() );
         wp_enqueue_script( 'wfw-app', WFW_URL . 'assets/app.js', array( 'wfw-peek', 'wp-api-fetch', 'wp-hooks', 'wp-i18n', 'wp-element', 'wp-components', 'wp-data', 'wp-core-data', 'wp-media-utils' ), wfw_asset_version( 'assets/app.js' ), true );
         wp_set_script_translations( 'wfw-peek', wfw_text_domain() );

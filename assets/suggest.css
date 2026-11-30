@@ -28,7 +28,54 @@
     text-underline-offset: 3px;
 }
 
-/* ---- The chip beside Save (W4) ----------------------------------------- */
+/*
+ * Where a new block would go: a line with a plus between two blocks, in a
+ * layer beside the canvas's body that suggest.js fills (never content).
+ */
+.wfw-insert {
+    position: absolute;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    height: 18px;
+    transform: translateY( -50% );
+    /* Only the plus takes the pointer: the line is over the gap between two blocks, where the writer clicks and selects. */
+    pointer-events: none;
+    cursor: pointer;
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+.wfw-insert::before {
+    content: "+";
+    flex: none;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: var( --wfw-mark );
+    color: var( --wfw-text );
+    font: 600 14px/18px system-ui, sans-serif;
+    text-align: center;
+    pointer-events: auto;
+}
+
+.wfw-insert::after {
+    content: "";
+    flex: 1;
+    border-top: 2px dashed var( --wfw-mark );
+}
+
+.wfw-insert.is-active::before {
+    background: var( --wfw-accent );
+    color: #fff;
+}
+
+.wfw-insert.is-active::after {
+    border-top: 2px solid var( --wfw-accent );
+}
+
+/* ---- The chip beside Save (W4), outside the app; in it, the app's button is the chip (app.css) ---- */
 
 .wfw-chip {
     height: 32px;
@@ -48,80 +95,94 @@
     outline-offset: 2px;
 }
 
-/* ---- The rail and the sheet (W2) --------------------------------------- */
+/* ---- The cards' sheet (W2) ---------------------------------------------- */
 
+/*
+ * A docked sheet (dock.css, which the app's Peek is too): suggest.js has
+ * dock.js place it beside the note or under it. Here is what is Review's own:
+ * its place over the editor's parts, its type, and what gives way to it.
+ */
 .wfw-review {
-    position: absolute;
     z-index: 44;
-    display: flex;
-    flex-direction: column;
-    box-sizing: border-box;
-    background: var( --wfw-editor-bg );
-    color: var( --wfw-text );
     font-family: var( --wfw-font-ui );
     font-size: 13px;
     line-height: 1.45;
 }
 
-/* Beside the note: the canvas, the Save area and what is centred under the note make room, as for the settings sheet. */
-.wfw-review--rail {
-    top: 0;
-    right: 0;
-    bottom: 0;
-    width: 280px;
-    border-left: 1px solid var( --wfw-border );
+.wfw-ed > .wfw-dock-drop {
+    z-index: 43;
 }
 
-.wfw-ed:has( > .wfw-review--rail ) .wfw-canvas {
-    margin-right: 280px;
+/*
+ * The note gives way to the sheet: the canvas ends where the sheet begins, so
+ * the last line scrolls into view beside or above it. --wfw-review-right and
+ * -bottom are the room it takes, set by dock.js as the sheet is placed (0
+ * while it is over the note, away, or closed).
+ */
+.wfw-ed > .wfw-canvas {
+    margin-bottom: var( --wfw-review-bottom, 0px );
 }
 
-.wfw-ed:not( .has-settings ):has( > .wfw-review--rail ) .wfw-actions {
-    right: calc( 280px + 12px );
+.wfw-ed:not( .has-settings ) > .wfw-canvas {
+    margin-right: var( --wfw-review-right, 0px );
 }
 
-.wfw-ed:not( .has-settings ):has( > .wfw-review--rail ) :is( .wfw-pill, .wfw-toasts ) {
-    left: calc( 50% - 140px );
+/* Beside the note: the Save area and what is centred under the note make room too, as for the settings sheet. */
+.wfw-ed:not( .has-settings ):has( > .wfw-review.is-right:not( [hidden] ) ) .wfw-actions {
+    right: calc( 12px + var( --wfw-review-right, 0px ) );
 }
 
-/* At the foot of a narrow pane: the active card alone, with previous and next. */
-.wfw-review--sheet {
-    left: 0;
-    right: 0;
-    bottom: 0;
-    max-height: 50%;
-    border-top: 1px solid var( --wfw-border );
-    border-radius: 16px 16px 0 0;
-    box-shadow: var( --wfw-pill-shadow );
+.wfw-ed:not( .has-settings ):has( > .wfw-review.is-right:not( [hidden] ) ) :is( .wfw-pill, .wfw-toasts ) {
+    left: calc( 50% - var( --wfw-review-right, 0px ) / 2 );
 }
 
-.wfw-review--sheet .wfw-review__list > :not( .is-active, :has( .is-active ) ),
-.wfw-review--sheet .wfw-review__list > .wfw-pass > .wfw-card:not( .is-active ) {
-    display: none;
+/* Under the note: the formatting pill stands on the sheet, and the toasts ("Accepted.", with Undo) stay clear of it. */
+.wfw-ed:has( > .wfw-review.is-bottom:not( [hidden] ) ) .wfw-pill {
+    bottom: calc( 12px + max( var( --wfw-review-bottom, 0px ), var( --wfw-keyboard, 0px ) ) );
 }
 
-/* The toasts ("Accepted.", with Undo) stay clear of the sheet. */
-.wfw-ed:has( > .wfw-review--sheet ) .wfw-toasts {
+.wfw-ed:has( > .wfw-review.is-bottom:not( [hidden] ) ) .wfw-toasts {
     top: 60px;
     bottom: auto;
 }
 
-/*
- * The header is the settings sheet's (.wfw-sheet__header in editor.css), and
- * only what differs is here: it does not scroll with a list, its close button
- * is pushed to the end, and the sheet's rounded corners show through it.
- */
-.wfw-review__header {
-    position: static;
-    flex: none;
-    justify-content: flex-start;
-    gap: 4px;
-    background: none;
+/* Under the note: the active card alone, with previous and next in the header. */
+.wfw-review.is-bottom .wfw-review__cards > :not( .is-active, :has( .is-active ), .wfw-review__passes ),
+.wfw-review.is-bottom .wfw-notes > .wfw-ask:not( .is-active, :has( .is-active ) ),
+.wfw-review.is-bottom .wfw-review__cards > .wfw-pass > .wfw-card:not( .is-active ) {
+    display: none;
 }
 
-.wfw-review--sheet .wfw-review__header {
-    height: 44px;
-    padding-left: 8px;
+/* The header is the sheet's (dock.css): what the cards are, or which one of how many, then Put away and Close. */
+.wfw-review__title {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.wfw-review__title h2 {
+    margin: 0;
+    padding-left: 4px;
+    overflow: hidden;
+    color: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+/* Put away beside the note, the header stands on end, and its name with it. */
+.wfw-review.is-folded.is-right .wfw-review__title {
+    flex-direction: column;
+    justify-content: flex-start;
+    min-height: 0;
+}
+
+.wfw-review.is-folded.is-right .wfw-review__title h2 {
+    padding: 8px 0;
+    writing-mode: vertical-rl;
 }
 
 .wfw-review__header .components-button {
@@ -132,20 +193,17 @@
     color: var( --wfw-muted );
 }
 
+.wfw-review__fold svg {
+    fill: currentColor;
+}
+
 .wfw-review__count {
     color: var( --wfw-muted );
     font-variant-numeric: tabular-nums;
 }
 
-.wfw-review__close {
-    margin-left: auto;
-}
-
-.wfw-review__list {
-    flex: 1;
-    min-height: 0;
-    overflow: auto;
-    padding: 12px;
+.wfw-review__cards {
+    padding: 4px 12px 12px;
 }
 
 .wfw-review p {
@@ -155,21 +213,83 @@
     overflow-wrap: anywhere;
 }
 
-/* ---- Pass headers (W3) ------------------------------------------------- */
+/* ---- Passes: a tab for each when there are several, and a header for each (W3) ---- */
+
+.wfw-review__passes {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    display: flex;
+    gap: 6px;
+    margin: 0 -12px 8px;
+    padding: 4px 12px 8px;
+    overflow-x: auto;
+    background: var( --wfw-editor-bg, var( --wfw-bg ) );
+    scrollbar-width: none;
+}
+
+.wfw-review__pass {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 26px;
+    padding: 0 10px;
+    border: 1px solid var( --wfw-border );
+    border-radius: 13px;
+    background: none;
+    color: var( --wfw-muted );
+    font: inherit;
+    font-size: 12px;
+    cursor: pointer;
+}
+
+.wfw-review__pass.is-current {
+    border-color: var( --wfw-accent );
+    background: color-mix( in srgb, var( --wfw-accent ) 12%, var( --wfw-editor-bg, var( --wfw-bg ) ) );
+    color: var( --wfw-accent );
+    font-weight: 600;
+}
+
+/* The writers' notes: always the last tab, held at the right end while the passes scroll under it. */
+.wfw-review__pass--notes {
+    position: sticky;
+    right: 0;
+    margin-left: auto;
+    background: var( --wfw-editor-bg, var( --wfw-bg ) );
+}
+
+.wfw-review__pass-count {
+    font-variant-numeric: tabular-nums;
+    opacity: 0.75;
+}
+
+.wfw-review :is( .wfw-card, .wfw-ask, .wfw-pass ) {
+    scroll-margin-top: 44px;
+}
 
 .wfw-pass + .wfw-pass,
-.wfw-pass + .wfw-ask,
-.wfw-ask + .wfw-pass,
+.wfw-pass + .wfw-notes,
 .wfw-ask + .wfw-ask {
     margin-top: 16px;
 }
 
+/* A band across the sheet, so what is in it reads as the pass's and not the card's under it. */
 .wfw-pass__header {
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
     gap: 2px 8px;
-    margin-bottom: 8px;
+    margin: 0 -12px 10px;
+    padding: 8px 12px;
+    border-block: 1px solid var( --wfw-border );
+    background: color-mix( in srgb, var( --wfw-text ) 4%, transparent );
+}
+
+.wfw-ask > .wfw-pass > .wfw-pass__header {
+    margin-inline: 0;
+    border: 1px solid var( --wfw-border );
+    border-radius: 6px;
 }
 
 .wfw-pass__meta {

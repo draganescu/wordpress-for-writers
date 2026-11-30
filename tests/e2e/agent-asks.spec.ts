@@ -147,6 +147,55 @@ test.describe( 'Asks', () => {
         await expect( asked ).toBeVisible();
     } );
 
+    test( 'the writers\' notes are one set, after the passes, with the last tab', async ( { page, requestUtils, context } ) => {
+        await context.grantPermissions( [ 'clipboard-read', 'clipboard-write' ] );
+        const first = await createAsk( requestUtils, note, 'Is this the right opening?' );
+        const second = await createAsk( requestUtils, note, 'Too short?' );
+        await requestUtils.rest( {
+            method: 'POST',
+            path: `/wp/v2/posts/${ note }`,
+            data: { content: [ `<!-- wp:paragraph {"metadata":{"noteId":[${ first }]}} -->\n<p>I stopped rereading anything until I reached the end.</p>\n<!-- /wp:paragraph -->`, `<!-- wp:paragraph {"metadata":{"noteId":[${ second }]}} -->\n<p>${ SECOND }</p>\n<!-- /wp:paragraph -->` ].join( '\n\n' ) },
+        } );
+        const { result } = await seedSuggestions( requestUtils, note, [
+            { kind: 'edit', place: { path: [ 1 ], quote: 'second' }, change: { replacement: 'third' } },
+        ] );
+        await openEditor( page, note );
+
+        // The pass is listed first though its passage is after the first note's, and the notes are under one header.
+        const set = page.locator( '.wfw-notes' );
+        await expect( set.locator( '.wfw-notes__header' ) ).toHaveText( /Your notes\s*2 notes/ );
+        await expect( set.locator( '[data-wfw-ask]' ) ).toHaveCount( 2 );
+        await expect( page.locator( '.wfw-review__cards > section' ).last() ).toHaveClass( /wfw-notes/ );
+
+        const tabs = page.locator( '.wfw-review__pass' );
+        await expect( tabs ).toHaveText( [ 'Proofread1', 'Your notes2' ] );
+        await tabs.last().click();
+        await expect( tabs.last() ).toHaveAttribute( 'aria-current', 'true' );
+        await expect( page.locator( `[data-wfw-ask="${ first }"]` ) ).toHaveClass( /is-active/ );
+        await page.locator( `[data-wfw-suggestion="${ result!.suggestions[ 0 ] }"]` ).click();
+        await expect( tabs.first() ).toHaveAttribute( 'aria-current', 'true' );
+        // The notes' tab is at the right end of the row.
+        const row = ( await page.locator( '.wfw-review__passes' ).boundingBox() )!;
+        const tab = ( await tabs.last().boundingBox() )!;
+        expect( Math.abs( row.x + row.width - 12 - ( tab.x + tab.width ) ) ).toBeLessThan( 2 );
+
+        // A reference to one note, and a prompt to answer them all, for the writer to paste to their agent.
+        const title: string = await page.evaluate( () => ( window as any ).wp.data.select( 'core/editor' ).getEditedPostAttribute( 'title' ) );
+        const copied = () => page.evaluate( () => navigator.clipboard.readText() );
+        await page.locator( `[data-wfw-ask="${ second }"]` ).click();
+        await page.locator( `[data-wfw-ask="${ second }"] > .wfw-card__actions .wfw-card__refer` ).click();
+        expect( await copied() ).toBe( `About ask ${ second } on note ${ note } (“${ title }”):\n“Too short?”\n\n` );
+        await set.locator( '.wfw-notes__refer' ).click();
+        await expect( page.locator( '.wfw-toast' ) ).toContainText( 'Copied. Paste it to your agent.' );
+        expect( await copied() ).toBe( `Go through the asks I left on note ${ note } (“${ title }”) and answer each one, as a reply to it:\nAsk ${ first }: “Is this the right opening?”\nAsk ${ second }: “Too short?”\n\n` );
+
+        // With one note left, Copy all is still the prompt.
+        await page.locator( `[data-wfw-ask="${ second }"]` ).getByRole( 'button', { name: 'Resolve' } ).click();
+        await expect( set.locator( '[data-wfw-ask]' ) ).toHaveCount( 1 );
+        await set.locator( '.wfw-notes__refer' ).click();
+        await expect.poll( copied ).toBe( `Go through the asks I left on note ${ note } (“${ title }”) and answer each one, as a reply to it:\nAsk ${ first }: “Is this the right opening?”\n\n` );
+    } );
+
     test( 'Resolve does what core does, and dismisses the replies still open', async ( { page, requestUtils } ) => {
         const ask = await createAsk( requestUtils, note, 'Is "anything" right here?' );
         await requestUtils.rest( {

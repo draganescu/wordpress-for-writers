@@ -72,7 +72,8 @@ test.describe( 'Review', () => {
         const rail = page.locator( '.wfw-review--rail' );
         await expect( rail ).toBeVisible();
         expect( ( await rail.boundingBox() )!.width ).toBe( 280 );
-        expect( ( await page.locator( '.wfw-canvas' ).boundingBox() )!.width ).toBe( 1440 - 280 );
+        // The note gives way to it, once it has slid in.
+        await expect.poll( async () => ( await page.locator( '.wfw-canvas' ).boundingBox() )!.width ).toBe( 1440 - 280 );
 
         const ids = await page.locator( '[data-wfw-suggestion]' ).evaluateAll( ( cards ) => cards.map( ( c ) => Number( c.getAttribute( 'data-wfw-suggestion' ) ) ) );
         expect( ids ).toEqual( [ edit, comment, excerpt, tighten.result!.suggestions[ 0 ] ] );
@@ -88,8 +89,19 @@ test.describe( 'Review', () => {
         await expect( headers.first() ).toContainText( 'Agent' );
         await expect( headers.first().locator( 'time' ) ).toBeVisible();
         await expect( headers.first().getByRole( 'button', { name: 'Accept all' } ) ).toBeVisible();
-        await expect( headers.first().getByRole( 'button', { name: 'Peek' } ) ).toBeVisible();
+        await expect( headers.first().getByRole( 'button', { name: 'Peek all' } ) ).toBeVisible();
+        await expect( headers.first() ).toContainText( '3 suggestions' );
         await expect( headers.nth( 1 ) ).toContainText( 'Tighten' );
+
+        // With two passes the sheet has a tab for each: the one of the active card is current, and a tab goes to its pass.
+        const tabs = page.locator( '.wfw-review__pass' );
+        await expect( tabs ).toHaveText( [ 'Proofread3', 'Tighten1' ] );
+        await tabs.nth( 1 ).click();
+        await expect( tabs.nth( 1 ) ).toHaveAttribute( 'aria-current', 'true' );
+        await expect( card( page, ids[ 3 ] ) ).toHaveClass( /is-active/ );
+        await tabs.first().click();
+        await expect( tabs.first() ).toHaveAttribute( 'aria-current', 'true' );
+        await expect( card( page, ids[ 0 ] ) ).toHaveClass( /is-active/ );
 
         // A mark is no part of the note.
         expect( await content( page ) ).toBe( before );
@@ -222,6 +234,22 @@ test.describe( 'Review', () => {
         await expect( marks( page ) ).toHaveAttribute( 'data-wfw-marks', '2' );
         await expect( card( page, insert ) ).toContainText( 'An inserted paragraph.' );
         await expect( card( page, move ) ).toContainText( 'To the start of the note.' );
+
+        // An insert has a marker where its block would go: after the first paragraph, and above it.
+        const canvas = page.frameLocator( 'iframe[name="editor-canvas"]' );
+        const markers = canvas.locator( '.wfw-insert' );
+        await expect( marks( page ) ).toHaveAttribute( 'data-wfw-inserts', '2' );
+        const tops = async () => ( await markers.evaluateAll( ( all ) => all.map( ( one ) => one.getBoundingClientRect().top + 9 ) ) ).sort( ( x, y ) => x - y );
+        const first = ( await canvas.locator( 'p[data-block]' ).first().boundingBox() )!;
+        const frameTop = ( await page.locator( 'iframe[name="editor-canvas"]' ).boundingBox() )!.y;
+        const [ above, below ] = await tops();
+        expect( above ).toBeLessThan( first.y - frameTop );
+        expect( below ).toBeGreaterThan( first.y - frameTop + first.height - 1 );
+        // A click on a marker's plus makes its card active; its line lets clicks through to the note.
+        await expect( markers.last() ).toHaveCSS( 'pointer-events', 'none' );
+        await markers.last().click( { position: { x: 9, y: 9 } } );
+        await expect( page.locator( '.wfw-card.is-active' ) ).toHaveCount( 1 );
+        await expect( canvas.locator( '.wfw-insert.is-active' ) ).toHaveCount( 1 );
 
         const texts = () => page.evaluate( () => ( window as any ).wp.data.select( 'core/block-editor' ).getBlocks().map( ( b: any ) => b.name + ':' + String( b.attributes.content ).replace( /<[^>]+>/g, '' ) ) );
         const accept = async ( id: number ) => {
@@ -562,14 +590,21 @@ test.describe( 'Review', () => {
         const chip = page.locator( '.wfw-actions [data-wfw-suggestions]' );
         await expect( chip ).toHaveAttribute( 'data-wfw-suggestions', '2' );
         await expect( marks( page ) ).toHaveAttribute( 'data-wfw-marks', '2' );
-        await expect( page.locator( '.wfw-review' ) ).toHaveCount( 0 );
+        await expect( page.locator( '.wfw-review' ) ).toBeHidden();
 
         await chip.click();
         const sheet = page.locator( '.wfw-review--sheet' );
         await expect( sheet ).toBeVisible();
-        const box = ( await sheet.boundingBox() )!;
-        expect( box.width ).toBe( 860 );
-        expect( Math.round( box.y + box.height ) ).toBe( 800 );
+        // It slides in from under the pane, and the note ends where it begins.
+        await expect.poll( async () => {
+            const box = ( await sheet.boundingBox() )!;
+            return [ box.width, Math.round( box.y + box.height ) ];
+        } ).toEqual( [ 860, 800 ] );
+        await expect.poll( async () => {
+            const box = ( await sheet.boundingBox() )!;
+            const canvas = ( await page.locator( '.wfw-canvas' ).boundingBox() )!;
+            return Math.round( canvas.y + canvas.height - box.y );
+        } ).toBe( 0 );
         await expect( card( page, first ) ).toBeVisible();
         await expect( card( page, first ) ).toHaveAttribute( 'data-wfw-state', 'active' );
         await expect( card( page, third ) ).toBeHidden();
@@ -587,13 +622,35 @@ test.describe( 'Review', () => {
         await expect( card( page, third ) ).toBeVisible();
         expect( await content( page ) ).toContain( 'I stopped rereading until I reached the end.' );
 
+        // Put away, it is its header alone; brought back, the card again.
+        await sheet.getByRole( 'button', { name: 'Put away' } ).click();
+        await expect( card( page, third ) ).toBeHidden();
+        await expect.poll( async () => Math.round( ( await sheet.boundingBox() )!.height ) ).toBe( 52 );
+        await sheet.getByRole( 'button', { name: 'Bring back' } ).click();
+        await expect( card( page, third ) ).toBeVisible();
+
         await sheet.getByRole( 'button', { name: 'Close suggestions' } ).click();
-        await expect( sheet ).toHaveCount( 0 );
+        await expect( page.locator( '.wfw-review' ) ).toBeHidden();
 
         // A pane 900px wide has the rail.
         await page.setViewportSize( { width: 900, height: 800 } );
         await chip.click();
         await expect( page.locator( '.wfw-review--rail' ) ).toBeVisible();
+    } );
+
+    test( 'a rail the writer kept on the right goes under a pane too narrow to have it beside', async ( { page, requestUtils } ) => {
+        await seedEdit( requestUtils, note, 'rereading anything', 'rereading' );
+        await page.addInitScript( () => window.localStorage.setItem( 'wfw-review-sheet', JSON.stringify( { dock: 'right' } ) ) );
+        await page.setViewportSize( { width: 640, height: 800 } );
+        await openEditor( page, note );
+        await page.locator( '.wfw-actions [data-wfw-suggestions]' ).click();
+        await expect( page.locator( '.wfw-review--sheet' ) ).toBeVisible();
+
+        // With room, it is where the writer left it, and never wider than leaves the note its width.
+        await page.setViewportSize( { width: 880, height: 800 } );
+        const rail = page.locator( '.wfw-review--rail' );
+        await expect( rail ).toBeVisible();
+        await expect( rail ).not.toHaveClass( /is-over/ );
     } );
 
     test( 'shows the cards as the sheet on a phone, with marks and Ask', async ( { page, requestUtils } ) => {
@@ -608,10 +665,10 @@ test.describe( 'Review', () => {
         await expect( page.locator( '.wfw-review--sheet' ) ).toBeVisible();
         await expect( card( page, edit ) ).toBeVisible();
         // The sheet is within the screen.
-        const box = ( await page.locator( '.wfw-review--sheet' ).boundingBox() )!;
-        expect( box.x ).toBeGreaterThanOrEqual( 0 );
-        expect( box.x + box.width ).toBeLessThanOrEqual( 390 );
-        expect( box.y + box.height ).toBeLessThanOrEqual( 844 );
+        await expect.poll( async () => {
+            const box = ( await page.locator( '.wfw-review--sheet' ).boundingBox() )!;
+            return box.x >= 0 && box.x + box.width <= 390 && box.y + box.height <= 844;
+        } ).toBe( true );
 
         await card( page, edit ).getByRole( 'button', { name: 'Accept' } ).click();
         expect( await content( page ) ).toContain( 'I stopped rereading until I reached the end.' );

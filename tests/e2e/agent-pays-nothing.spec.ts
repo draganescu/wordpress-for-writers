@@ -16,7 +16,7 @@ import {
 } from './agent-utils';
 
 // Anything of the surface: Review's two files, the editor's routes, the test routes.
-const SURFACE = /suggest\.(js|css)|wfw\/v1|wfw-test|wfw-suggest|wfw-agent/;
+const SURFACE = /suggest\.(js|css)|dock\.(js|css)|wfw\/v1|wfw-test|wfw-suggest|wfw-agent/;
 
 /**
  * Loads the editor for a note and reports what the page asked for and holds.
@@ -79,23 +79,26 @@ test.describe( 'A site no agent has used pays nothing', () => {
         expect( after.agent.notes ).toBe( false );
         expect( after.hook ).toBe( 'object' );
 
-        // The page now holds exactly one script and one stylesheet more: Review's.
+        // The page now holds exactly two scripts and two stylesheets more: Review's, and before each the sheet its cards are in.
         const added = ( now: string[], then: string[] ) =>
             now.filter( ( url ) => ! then.includes( url ) );
         const scripts = added( after.scripts, before.scripts );
         const styles = added( after.styles, before.styles );
-        expect( scripts ).toHaveLength( 1 );
-        expect( scripts[ 0 ] ).toMatch( /\/assets\/suggest\.js$/ );
-        expect( styles ).toHaveLength( 1 );
-        expect( styles[ 0 ] ).toMatch( /\/assets\/suggest\.css$/ );
-        expect( after.scripts.length ).toBe( before.scripts.length + 1 );
-        expect( after.styles.length ).toBe( before.styles.length + 1 );
+        expect( scripts ).toHaveLength( 2 );
+        expect( scripts[ 0 ] ).toMatch( /\/assets\/dock\.js$/ );
+        expect( scripts[ 1 ] ).toMatch( /\/assets\/suggest\.js$/ );
+        expect( styles ).toHaveLength( 2 );
+        expect( styles[ 0 ] ).toMatch( /\/assets\/dock\.css$/ );
+        expect( styles[ 1 ] ).toMatch( /\/assets\/suggest\.css$/ );
+        expect( after.scripts.length ).toBe( before.scripts.length + 2 );
+        expect( after.styles.length ).toBe( before.styles.length + 2 );
 
         // The script was asked for once and the style sheet twice (the page, and the canvas for its marks); the rest is Review reading the note's suggestions.
         const asked = after.requests.filter( ( url ) => SURFACE.test( url ) );
         expect( asked.filter( ( url ) => /suggest\.js/.test( url ) ) ).toHaveLength( 1 );
         expect( asked.filter( ( url ) => /suggest\.css/.test( url ) ) ).toHaveLength( 2 );
-        expect( asked.filter( ( url ) => ! /suggest\.(js|css)|wfw\/v1\/notes\/\d+\/suggestions/.test( url ) ) ).toEqual( [] );
+        expect( asked.filter( ( url ) => /dock\.(js|css)/.test( url ) ) ).toHaveLength( 2 );
+        expect( asked.filter( ( url ) => ! /(suggest|dock)\.(js|css)|wfw\/v1\/notes\/\d+\/suggestions/.test( url ) ) ).toEqual( [] );
     } );
 
     test( 'a note with a core note loads Review on a site no agent has used', async ( {
@@ -148,13 +151,17 @@ test.describe( 'A site no agent has used pays nothing', () => {
             'canvas',
             'config',
             'hidden',
+            'inApp',
             'onCanvas',
+            'onToggle',
             'post',
             'postId',
             'start',
         ] );
         expect( hook.postId ).toBe( note );
         expect( hook.config ).toEqual( [
+            'dock',
+            'dockStyle',
             'domain',
             'inlineTags',
             'notes',

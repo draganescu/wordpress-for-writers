@@ -332,7 +332,22 @@ test.describe( 'The app on a phone, on a site an agent has used', () => {
 
         // The editor in the app has Review, and a pass can be read in a peek.
         const frame = await openInApp( page, note );
-        await expect( page.frameLocator( '.wfw-editor iframe' ).locator( '[data-wfw-suggestions]' ) ).toHaveText( '1 suggestion' );
+        // The chip is the app's, the last of the pane's buttons; the editor draws none of its own.
+        const chip = page.locator( '.wfw-editor__corner > :last-child' );
+        await expect( chip ).toHaveAttribute( 'data-wfw-suggestions', '1' );
+        await expect( chip ).toHaveText( '1' );
+        await expect( frame.locator( '.wfw-actions [data-wfw-suggestions]' ) ).toHaveCount( 0 );
+        // It opens the sheet, and the canvas ends where the sheet begins.
+        await expect( frame.locator( '.wfw-review' ) ).toBeHidden();
+        await chip.click();
+        await expect( frame.locator( '.wfw-review--sheet' ) ).toBeVisible();
+        await expect.poll( async () => {
+            const sheet = ( await frame.locator( '.wfw-review--sheet' ).boundingBox() )!;
+            const canvas = ( await frame.locator( '.wfw-canvas' ).boundingBox() )!;
+            return Math.round( canvas.y + canvas.height - sheet.y );
+        } ).toBe( 0 );
+        await chip.click();
+        await expect( frame.locator( '.wfw-review' ) ).toBeHidden();
         await postFromEditor( frame, { type: 'peek-pass', label: 'Proofread', title: 'A note', content: paragraph( 'An opening paragraph.' ) } );
         await expect( page.locator( '.wfw-peek .wfw-peek__body' ) ).toContainText( 'An opening paragraph.' );
     } );
