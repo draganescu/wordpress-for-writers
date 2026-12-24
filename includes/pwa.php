@@ -65,7 +65,7 @@ add_action( 'rest_api_init', function () {
             $name  = wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES );
             $name  = '' !== $name ? $name : __( 'Writer', 'wordpress-for-writers' );
             $bg    = $request['bg'] ? '#' . strtolower( $request['bg'] ) : '#ffffff';
-            $start = admin_url( 'admin.php?page=' . WFW_PAGE );
+            $start = wfw_page_url();
             $icons = array();
             foreach ( array( 192, 512 ) as $size ) {
                 $icons[] = array(

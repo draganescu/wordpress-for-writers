@@ -77,6 +77,12 @@ jobs:
               if: steps.plan.outputs.packages == '' || steps.plan.outputs.packages == 'wordpress-for-writers'
               run: bin/build-directory.sh --zip
 
+            # Under a name that stays the same, so that "latest/download" in lean core's
+            # installer finds it, and so do the updates of its GitHub plugin.
+            - name: Add the Writer zip without its version
+              if: steps.plan.outputs.packages == '' || steps.plan.outputs.packages == 'wordpress-for-writers'
+              run: cp build/wordpress-for-writers-*.zip build/wordpress-for-writers.zip
+
             - name: Upload artifacts
               uses: actions/upload-artifact@v4
               with:
@@ -87,8 +93,11 @@ jobs:
               if: steps.plan.outputs.release != ''
               env:
                   GH_TOKEN: ${{ github.token }}
+                  # A release of a companion or a theme alone is not the latest one: it has no Writer.
+                  LATEST: ${{ steps.plan.outputs.packages == '' || steps.plan.outputs.packages == 'wordpress-for-writers' }}
               run: |
                   gh release create "${{ steps.plan.outputs.release }}" build/*.zip \
+                      --latest="$LATEST" \
                       --title "${{ steps.plan.outputs.title }}" \
                       --generate-notes \
                       --verify-tag

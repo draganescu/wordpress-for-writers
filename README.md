@@ -50,6 +50,12 @@ To reach the classic dashboard, use **Classic dashboard** in the sidebar footer 
 
 Deleting the plugin from the Plugins screen removes each user's appearance preferences (the `wfw_appearance` user meta). Your posts, tags and categories stay, and so do any site global styles set from the app's colour scheme, since they are the site's look.
 
+### Without wp-admin
+
+Writer can be the only admin of a site. [Lean core](https://github.com/draganescu/lean-wp) is WordPress with its admin and other parts taken out, each as a plugin. Its installer offers Writer as the admin and adds the parts Writer needs: `lean-ajax-actions`, `lean-classic-editor`, `lean-local-sign-in`, `lean-rest-api`, `lean-scripts` and `lean-theme-support`.
+
+The app is then at `/wp-admin/`, and its own address is `/wp-admin/admin-post.php?action=wfw`. What needs wp-admin's screens is not there: Classic dashboard, Edit profile, Updates, Open in the full editor, and the companion plugins' screens.
+
 ## Companion plugins
 
 These live in `plugins/` and are separate plugins. Install each by copying its folder into `wp-content/plugins/`.
