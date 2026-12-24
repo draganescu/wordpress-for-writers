@@ -2,9 +2,9 @@
 Contributors: andraganescu
 Tags: writing, editor, distraction-free, notes, admin
 Requires at least: 7.1
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 0.9.1
+Stable tag: 0.10.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -95,6 +95,11 @@ No. The plugin makes no external requests and collects no data.
 3. The categories and tags form, opened from above a note's title: tick categories and add tags, and each change saves to the note.
 
 == Changelog ==
+
+= 0.10.0 =
+* The app works on a WordPress site that has no wp-admin screens, and can be such a site's only admin.
+* On such a site you can take over a note that someone else is editing, as you can elsewhere.
+* Tested with WordPress 7.2.
 
 = 0.9.1 =
 * Suggestions open from a small button, last among the editor's buttons, and their cards are in a sheet you can dock beside the note or under it, resize, and put away, as Peek's is.
