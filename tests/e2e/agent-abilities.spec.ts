@@ -390,7 +390,7 @@ test.describe( 'The abilities', () => {
             pass: made.result.pass,
             label: 'Tighten',
             anchor: { path: [ 0 ], name: 'core/paragraph', quote: 'rereading anything', prefix: 'uld ever read it, and I stopped ', suffix: ' until I reached the end.' },
-            change: { replacement: 'rereading <em>a word</em>x()' },
+            change: { replacement: 'rereading <em>a word</em>' },
             reason: 'Shorter.',
             author: { id: users.wfw_author, name: 'Author' },
             ask: 0,
@@ -507,7 +507,7 @@ test.describe( 'The abilities', () => {
             kind: 'blocks',
             label: 'Restructure',
             anchor: { path: [ 1 ], name: 'core/paragraph', quote: 'The second paragraph.', prefix: '', suffix: '' },
-            change: { op: 'insert', after: 1, markup: quoting( 'Write badly first.x()' ) },
+            change: { op: 'insert', after: 1, markup: quoting( 'Write badly first.' ) },
             reason: 'A voice from outside.',
         } );
         expect( opening ).toMatchObject( { anchor: null, change: { op: 'insert', after: -1, markup: paragraph( 'An opening.' ) } } );
@@ -535,7 +535,7 @@ test.describe( 'The abilities', () => {
             ability( 'suggest-blocks', { note, pass: 'Restructure', changes: [] } ),
             ability( 'suggest-blocks', { note, pass: 'Restructure', changes: Array.from( { length: 21 }, () => good ) } ),
             // Text between blocks would come into the note as a block the editor does not offer.
-            changes( { op: 'insert', after: 0, markup: quote + '<script>x()</script>' } ),
+            changes( { op: 'insert', after: 0, markup: quote + '<blink>Loose words.</blink>' } ),
             changes( { op: 'insert', after: 0, markup: 'Loose words.\n\n' + paragraph( 'A block.' ) } ),
             changes( { op: 'insert', after: 0, markup: paragraph( 'x'.repeat( 20000 ) ) } ),
         ] );

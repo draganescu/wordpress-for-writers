@@ -152,7 +152,7 @@ test.describe( 'The store', () => {
             status: 'open',
             pass: stored.result!.pass,
             label: 'Tighten up',
-            change: { replacement: 'One <strong>short</strong> <a href="https://example.org/">sentence</a>.alert(1)!' },
+            change: { replacement: 'One <strong>short</strong> <a href="https://example.org/">sentence</a>.!' },
             reason: 'Shorter is better.',
             author: { id: users.wfw_author, name: 'Author' },
             ask: 0,
@@ -161,7 +161,7 @@ test.describe( 'The store', () => {
         const { result: meta } = await call( requestUtils, 'wfw_test_meta', [ edit.id ] );
         expect( meta._wfw_source ).toBe( 'abilities' );
         expect( meta._wfw_settled ).toBeUndefined();
-        expect( insert.change ).toEqual( { op: 'insert', after: 1, markup: paragraph( 'New <em>words</em>.alert(1)' ) } );
+        expect( insert.change ).toEqual( { op: 'insert', after: 1, markup: paragraph( 'New <em>words</em>.' ) } );
         expect( insert.anchor ).toMatchObject( { path: [ 1 ], name: 'core/paragraph', quote: 'A second paragraph.' } );
         expect( opening.anchor ).toBeNull();
         expect( move.change ).toEqual( { op: 'move', block: 1, after: -1 } );
@@ -175,7 +175,7 @@ test.describe( 'The store', () => {
         const admin = await restAs( 'admin' );
         const core = ( await admin( 'GET', `/wp/v2/comments?post=${ note }&type=note&status=all&context=edit&per_page=100&order=asc` ) ).body;
         expect( core.map( ( c: any ) => c.content.raw ) ).toEqual( [
-            'Suggests: “One short sentence.alert(1)!”\nShorter is better.',
+            'Suggests: “One short sentence.!”\nShorter is better.',
             'Suggests adding a block.',
             'Suggests adding a block.',
             'It reads better first.',
