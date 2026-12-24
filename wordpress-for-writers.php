@@ -37,6 +37,7 @@ define( 'WFW_VERSION', '0.9.1' );
 define( 'WFW_URL', plugin_dir_url( __FILE__ ) );
 define( 'WFW_PAGE', 'wfw' );
 
+require_once __DIR__ . '/includes/standalone.php';
 require_once __DIR__ . '/includes/pinned-terms.php';
 require_once __DIR__ . '/includes/appearance.php';
 require_once __DIR__ . '/includes/thumbnails.php';
@@ -201,14 +202,14 @@ function wfw_render_no_access() {
  */
 add_action( 'load-index.php', function () {
     if ( wfw_user_can_write() && ! isset( $_GET['wfw_classic'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- a read-only flag that only skips a redirect; nothing is changed.
-        wp_safe_redirect( admin_url( 'admin.php?page=' . WFW_PAGE ) );
+        wp_safe_redirect( wfw_page_url() );
         exit;
     }
 } );
 
 add_filter( 'login_redirect', function ( $redirect_to, $requested, $user ) {
     if ( $user instanceof WP_User && wfw_user_can_write( $user ) && ( ! $requested || admin_url() === $requested ) ) {
-        return admin_url( 'admin.php?page=' . WFW_PAGE );
+        return wfw_page_url();
     }
     return $redirect_to;
 }, 10, 3 );
@@ -275,6 +276,8 @@ add_action( 'admin_enqueue_scripts', function ( $hook ) {
         $user = wp_get_current_user();
         wp_localize_script( 'wfw-app', 'wfwSettings', array(
             'adminUrl'          => admin_url(),
+            // Without wp-admin's screens (see includes/standalone.php) the user menu has no links to them.
+            'hasWpAdmin'        => wfw_has_wp_admin(),
             'siteUrl'           => home_url( '/' ),
             'siteName'          => get_bloginfo( 'name' ),
             'siteIcon'          => get_site_icon_url( 64 ),
@@ -302,7 +305,7 @@ add_action( 'admin_enqueue_scripts', function ( $hook ) {
             'blockStylesUrl'    => wfw_block_styles_url(),
             // Core's update notices are hidden on the app page, so the account menu shows the
             // pending count instead, to the same people core shows it to (zero for everyone else).
-            'updatesCount'      => current_user_can( 'update_core' ) || current_user_can( 'update_plugins' ) || current_user_can( 'update_themes' )
+            'updatesCount'      => wfw_has_wp_admin() && ( current_user_can( 'update_core' ) || current_user_can( 'update_plugins' ) || current_user_can( 'update_themes' ) )
                 ? (int) wp_get_update_data()['counts']['total']
                 : 0,
             'appearance'        => wfw_appearance_client_data(),

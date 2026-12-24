@@ -571,8 +571,7 @@
                 <button class="wfw-user" id="wfw-user" data-action="user-menu" aria-haspopup="menu" aria-expanded="${ userMenuOpen ? 'true' : 'false' }" aria-controls="wfw-user-menu"${ updates ? ` aria-description="${ esc( updatesText ) }"` : '' }>${ avatar }<span class="wfw-user__name" title="${ esc( settings.userName ) }">${ esc( settings.userName ) }</span>${ updatesDot }${ icon( 'dropdown' ) }</button>
                 <div class="wfw-menu" id="wfw-user-menu" role="menu" aria-labelledby="wfw-user"${ userMenuOpen ? '' : ' hidden' }>
                     ${ updates ? menuItem( settings.adminUrl + 'update-core.php', 'updates', __( 'Updates', 'wordpress-for-writers' ), `<span class="wfw-menu__badge" aria-hidden="true">${ updates }</span><span class="screen-reader-text">${ esc( updatesText ) }</span>` ) + '<div class="wfw-menu__separator" role="separator"></div>' : '' }
-                    ${ menuItem( settings.adminUrl + 'index.php?wfw_classic=1', 'dashboard', __( 'Go to admin', 'wordpress-for-writers' ) ) }
-                    ${ menuItem( settings.adminUrl + 'profile.php', 'profile', __( 'Edit profile', 'wordpress-for-writers' ) ) }
+                    ${ settings.hasWpAdmin ? menuItem( settings.adminUrl + 'index.php?wfw_classic=1', 'dashboard', __( 'Go to admin', 'wordpress-for-writers' ) ) + menuItem( settings.adminUrl + 'profile.php', 'profile', __( 'Edit profile', 'wordpress-for-writers' ) ) : '' }
                     ${ ( settings.links || [] ).map( ( l ) => menuItem( l.url, Object.prototype.hasOwnProperty.call( ICONS, l.icon ) ? l.icon : 'dashboard', l.label ) ).join( '' ) }
                     ${ agentShown() ? `<button class="wfw-menu__item" role="menuitem" tabindex="-1" data-action="style-sheet">${ icon( 'notes' ) }<span>${ esc( __( 'Style sheet', 'wordpress-for-writers' ) ) }</span></button>` : '' }
                     <div class="wfw-menu__separator" role="separator"></div>

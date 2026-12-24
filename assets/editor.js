@@ -1264,9 +1264,10 @@
      * navigates as it does outside the app.
      */
     const ADMIN_POSTS_PATH = new URL( 'edit.php', window.location.href ).pathname;
+    const ADMIN_POST_PATH = new URL( 'post.php', window.location.href ).pathname;
     document.addEventListener( 'click', ( event ) => {
         const link = event.target.closest && event.target.closest( 'a[href]' );
-        if ( ! inApp || ! link || link.target === '_blank' || event.defaultPrevented ) {
+        if ( ! link || link.target === '_blank' || event.defaultPrevented ) {
             return;
         }
         let url;
@@ -1275,7 +1276,16 @@
         } catch ( e ) {
             return;
         }
-        if ( url.origin !== window.location.origin || url.pathname !== ADMIN_POSTS_PATH ) {
+        if ( url.origin !== window.location.origin ) {
+            return;
+        }
+        // "Take over" is a link to post.php; without wp-admin's screens, Writer's own page does it.
+        if ( config.takeOverUrl && url.pathname === ADMIN_POST_PATH && url.searchParams.has( 'get-post-lock' ) ) {
+            event.preventDefault();
+            window.location.href = config.takeOverUrl + '&get-post-lock=1&_wpnonce=' + encodeURIComponent( url.searchParams.get( '_wpnonce' ) );
+            return;
+        }
+        if ( ! inApp || url.pathname !== ADMIN_POSTS_PATH ) {
             return;
         }
         event.preventDefault();

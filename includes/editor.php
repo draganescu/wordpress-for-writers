@@ -20,11 +20,8 @@ define( 'WFW_EDITOR_PAGE', 'wfw-editor' );
  * The editor page's URL for a note, or for a new note without an id.
  */
 function wfw_editor_url( $post_id = 0 ) {
-    $args = array( 'page' => WFW_EDITOR_PAGE );
-    if ( $post_id ) {
-        $args['post'] = (int) $post_id;
-    }
-    return add_query_arg( $args, admin_url( 'admin.php' ) );
+    $url = wfw_page_url( WFW_EDITOR_PAGE );
+    return $post_id ? add_query_arg( 'post', (int) $post_id, $url ) : $url;
 }
 
 /**
@@ -45,7 +42,7 @@ add_action( 'load-admin_page_' . WFW_EDITOR_PAGE, function () {
         wp_die(
             esc_html__( 'Writer, and its editor, are open to the people who write on this site.', 'wordpress-for-writers' ),
             esc_html__( 'Writer isn’t available for your account', 'wordpress-for-writers' ),
-            array( 'response' => 403, 'link_url' => esc_url( admin_url( 'admin.php?page=' . WFW_PAGE ) ), 'link_text' => esc_html__( 'Why?', 'wordpress-for-writers' ) )
+            array( 'response' => 403, 'link_url' => esc_url( wfw_page_url() ), 'link_text' => esc_html__( 'Why?', 'wordpress-for-writers' ) )
         );
     }
 
@@ -559,7 +556,9 @@ function wfw_editor_enqueue( $post, $settings, $initial_edits ) {
         'tags'           => $terms['tags'],
         'visibility'     => wfw_visibility(),
         // wp-admin's own editor, for what this one leaves out (meta boxes, plugin sidebars, revisions).
-        'fullEditorUrl'  => get_edit_post_link( $post->ID, 'raw' ),
+        'fullEditorUrl'  => wfw_has_wp_admin() ? get_edit_post_link( $post->ID, 'raw' ) : '',
+        // Where the lock dialog's "Take over" goes when there is no post.php (see includes/standalone.php).
+        'takeOverUrl'    => wfw_has_wp_admin() ? '' : wfw_editor_url( $post->ID ),
         // The agent surface: whether the stub in editor.js loads Review, and from where (see wfw_agent_editor_data()).
         'agent'          => wfw_agent_editor_data( $post ),
     ) );
