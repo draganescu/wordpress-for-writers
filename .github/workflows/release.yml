@@ -6,6 +6,10 @@
 # - Tag v<version> (e.g. v0.3.0) to release a bundle with every package.
 # - Run the workflow by hand to get every zip as a build artifact, without
 #   publishing a release.
+# - Run it by hand on the default branch with "Publish" ticked to release a
+#   bundle without pushing a tag: it makes the tag v<version> itself, from the
+#   Writer plugin's Version: header. A tag made this way does not start the
+#   Directory release workflow, because GitHub starts no workflow for it.
 #
 # Whenever the Writer plugin is built (its own tag, a bundle tag, or a manual
 # run), its WordPress.org copy is built too: words-for-writers-<version>.zip
@@ -21,6 +25,11 @@ on:
             # Made by the Directory release workflow for the directory branch.
             - '!words-for-writers-v*'
     workflow_dispatch:
+        inputs:
+            publish:
+                description: 'Publish a release of every package, tagged with the version of Writer'
+                type: boolean
+                default: false
 
 permissions:
     contents: write
@@ -33,8 +42,27 @@ jobs:
 
             - name: Work out what to build
               id: plan
+              env:
+                  PUBLISH: ${{ inputs.publish }}
+                  DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
               run: |
                   ref="${GITHUB_REF_NAME}"
+                  if [ "$PUBLISH" = true ] && [ "${GITHUB_REF_TYPE}" != tag ]; then
+                      if [ "$ref" != "$DEFAULT_BRANCH" ]; then
+                          echo "::error::Publish from $DEFAULT_BRANCH, not from $ref."
+                          exit 1
+                      fi
+                      ref="v$( bin/build-zips.sh --list wordpress-for-writers | awk '{ print $2 }' )"
+                      if git ls-remote --exit-code --tags origin "refs/tags/$ref" > /dev/null; then
+                          echo "::error::$ref exists already. Bump the Version: header first."
+                          exit 1
+                      fi
+                      echo "packages=" >> "$GITHUB_OUTPUT"
+                      echo "release=$ref" >> "$GITHUB_OUTPUT"
+                      echo "title=WordPress for Writers ${ref}" >> "$GITHUB_OUTPUT"
+                      exit 0
+                  fi
+
                   if [ "${GITHUB_REF_TYPE}" != tag ]; then
                       echo "packages=" >> "$GITHUB_OUTPUT"
                       echo "release=" >> "$GITHUB_OUTPUT"
@@ -100,4 +128,4 @@ jobs:
                       --latest="$LATEST" \
                       --title "${{ steps.plan.outputs.title }}" \
                       --generate-notes \
-                      --verify-tag
+                      --target "$GITHUB_SHA"

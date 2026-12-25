@@ -140,6 +140,7 @@ To publish, bump the `Version:` header, then push a tag. The `Release zips` work
 - `writer-subscribe-v0.2.0` releases one package. The workflow fails if the tag doesn't match the package's `Version:` header.
 - `v0.2.0` releases a bundle with every package.
 - Running the workflow by hand builds every zip as an artifact, without publishing a release.
+- Running it by hand on `trunk` with **Publish** ticked releases a bundle and makes its `v` tag from Writer's version, so you can release without pushing a tag. This does not start the `Directory release` workflow.
 - Whenever the Writer plugin is built, its WordPress.org copy (`words-for-writers-<version>.zip`, see below) is built and attached too. If that copy fails its checks, the run fails and nothing is released, so add the version's changelog entry to `directory/readme.txt` before tagging.
 
 Dev files (`node_modules`, `package.json`, `.wp-env.json` and so on) are left out. The Writer plugin's zip also leaves out the `plugins/`, `themes/`, Playground and screenshot folders. To leave out more from one package, add a `.distignore` file to its folder with rsync patterns, one per line.
