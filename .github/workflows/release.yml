@@ -112,7 +112,7 @@ jobs:
               run: cp build/wordpress-for-writers-*.zip build/wordpress-for-writers.zip
 
             - name: Upload artifacts
-              uses: actions/upload-artifact@v4
+              uses: actions/upload-artifact@v7
               with:
                   name: zips
                   path: build/*.zip
